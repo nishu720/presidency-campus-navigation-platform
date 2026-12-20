@@ -1499,6 +1499,7 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
               src={graphData.config.tourUrl}
               title="Presidency University 360° Virtual Tour"
               className="w-full h-[70vh] border-0 bg-slate-900"
+              allow="accelerometer; gyroscope; fullscreen; xr-spatial-tracking"
               allowFullScreen
             />
             <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">

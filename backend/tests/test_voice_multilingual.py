@@ -207,3 +207,24 @@ def test_tts_endpoint_handles_all_6_languages_or_graceful_503(client):
             dt2 = time.perf_counter() - t1
             assert r2.status_code == 200 and len(r2.content) == len(r.content)
             assert dt2 <= dt + 0.05
+
+
+def test_indic_standalone_facility_queries_all_languages(client):
+    cases = [
+        ("hi", "पार्किंग कहाँ है?", "PARKING_ZONES"),
+        ("ml", "ഫുഡ് പോയിന്റ് എവിടെയാണ്?", "FOOD_POINTS"),
+        ("kn", "ಪಾರ್ಕಿಂಗ್ ಎಲ್ಲಿದೆ?", "PARKING_ZONES"),
+        ("kn", "ಫುಡ್ ಪಾಯಿಂಟ್ ಎಲ್ಲಿ ಇದೆ?", "FOOD_POINTS"),
+        ("ta", "பார்க்கிங் எங்கே?", "PARKING_ZONES"),
+        ("te", "పార్కింగ్ ఎక్కడ ఉంది?", "PARKING_ZONES"),
+        ("te", "ఫుడ్ పాయింట్ ఎక్కడ ఉంది?", "FOOD_POINTS"),
+    ]
+    for lang, q, exp_kb in cases:
+        r = client.post("/api/chatbot/ask", json={"query": q, "language": lang, "current_source": "L"})
+        assert r.status_code == 200
+        d = r.json()
+        assert d["was_answered"] is True, f"Query failed to answer: {lang} / {q}"
+        assert exp_kb in d["kb_sources"], f"Expected {exp_kb} in {d['kb_sources']} for {lang} / {q}"
+        assert d["translation_validation"]["valid"] is True
+        _assert_no_cross_script(d["reply"], lang)
+        _assert_no_cross_script(d["speech_text"], lang)
