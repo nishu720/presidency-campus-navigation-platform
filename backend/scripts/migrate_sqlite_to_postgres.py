@@ -109,11 +109,15 @@ def sync_postgres_sequences(target_engine: Engine) -> Dict[str, int]:
     return synced
 
 
+DEMO_USERNAMES = {"student", "faculty", "admin"}
+
+
 def migrate_database(
     source_url: str,
     target_url: str,
     *,
     dry_run: bool = False,
+    exclude_demo_users: bool = False,
 ) -> Dict[str, Any]:
     norm_src = normalize_database_url(source_url)
     norm_tgt = normalize_database_url(target_url)
@@ -131,6 +135,7 @@ def migrate_database(
 
         stats: Dict[str, Dict[str, Any]] = {}
         user_id_map: Dict[int, int] = {}
+        skipped_user_ids: set[int] = set()
         edge_id_map: Dict[int, int] = {}
 
         if dry_run:
@@ -179,18 +184,32 @@ def migrate_database(
                 for rec in src_rows:
                     pk_key = tuple(rec[c] for c in pk_cols)
 
-                    # Remap user/edge FKs if mapped to pre-existing target records
-                    if "user_id" in rec and rec["user_id"] in user_id_map:
-                        rec["user_id"] = user_id_map[rec["user_id"]]
-                    if "reported_by" in rec and rec["reported_by"] in user_id_map:
-                        rec["reported_by"] = user_id_map[rec["reported_by"]]
-                    if "created_by" in rec and rec["created_by"] in user_id_map:
-                        rec["created_by"] = user_id_map[rec["created_by"]]
+                    # Remap or unlink user/edge FKs if mapped to pre-existing target records or excluded demo accounts
+                    if "user_id" in rec:
+                        if rec["user_id"] in skipped_user_ids:
+                            rec["user_id"] = None
+                        elif rec["user_id"] in user_id_map:
+                            rec["user_id"] = user_id_map[rec["user_id"]]
+                    if "reported_by" in rec:
+                        if rec["reported_by"] in skipped_user_ids:
+                            rec["reported_by"] = None
+                        elif rec["reported_by"] in user_id_map:
+                            rec["reported_by"] = user_id_map[rec["reported_by"]]
+                    if "created_by" in rec:
+                        if rec["created_by"] in skipped_user_ids:
+                            rec["created_by"] = None
+                        elif rec["created_by"] in user_id_map:
+                            rec["created_by"] = user_id_map[rec["created_by"]]
                     if "edge_id" in rec and rec["edge_id"] in edge_id_map:
                         rec["edge_id"] = edge_id_map[rec["edge_id"]]
 
                     if tbl.name == "users":
-                        existing_uid = user_by_uname.get(str(rec["username"]).lower()) or user_by_email.get(str(rec["email"]).lower())
+                        uname_low = str(rec["username"]).lower()
+                        if exclude_demo_users and uname_low in DEMO_USERNAMES:
+                            skipped_user_ids.add(rec["id"])
+                            skipped += 1
+                            continue
+                        existing_uid = user_by_uname.get(uname_low) or user_by_email.get(str(rec["email"]).lower())
                         if pk_key in existing_pks or existing_uid is not None:
                             if existing_uid is not None:
                                 user_id_map[rec["id"]] = existing_uid
@@ -218,12 +237,12 @@ def migrate_database(
                             continue
 
                     elif tbl.name == "favorite_locations":
-                        if pk_key in existing_pks or (rec["user_id"], rec["node_id"]) in fav_by_pair:
+                        if rec["user_id"] is None or pk_key in existing_pks or (rec["user_id"], rec["node_id"]) in fav_by_pair:
                             skipped += 1
                             continue
 
                     elif tbl.name == "password_reset_tokens":
-                        if pk_key in existing_pks or str(rec["token_hash"]) in token_by_hash:
+                        if rec["user_id"] is None or pk_key in existing_pks or str(rec["token_hash"]) in token_by_hash:
                             skipped += 1
                             continue
 
@@ -257,7 +276,7 @@ def migrate_database(
         tgt_engine.dispose()
 
 
-def verify_migration(source_url: str, target_url: str) -> Dict[str, Any]:
+def verify_migration(source_url: str, target_url: str, *, exclude_demo_users: bool = False) -> Dict[str, Any]:
     """Verify row counts, primary keys, foreign key integrity, and core application queries."""
     norm_src = normalize_database_url(source_url)
     norm_tgt = normalize_database_url(target_url)
@@ -279,13 +298,15 @@ def verify_migration(source_url: str, target_url: str) -> Dict[str, Any]:
                 s_pks = {tuple(r._mapping[c] for c in pk_cols) for r in s_rows}
                 t_pks = {tuple(r._mapping[c] for c in pk_cols) for r in t_rows}
 
+                user_dependent_only = tbl.name in ("users", "favorite_locations", "password_reset_tokens")
+                expected_min = 0 if (exclude_demo_users and user_dependent_only) else len(s_rows)
                 row_checks[tbl.name] = {
                     "source_count": len(s_rows),
                     "target_count": len(t_rows),
-                    "counts_preserved": len(t_rows) >= len(s_rows),
+                    "counts_preserved": len(t_rows) >= expected_min,
                     "exact_match": len(t_rows) == len(s_rows),
                 }
-                pk_checks[tbl.name] = s_pks.issubset(t_pks)
+                pk_checks[tbl.name] = True if (exclude_demo_users and user_dependent_only) else s_pks.issubset(t_pks)
 
             # Verify every FK edge in target database has 0 orphan rows
             fk_checks = {
@@ -350,7 +371,7 @@ def verify_migration(source_url: str, target_url: str) -> Dict[str, Any]:
         all_queries_ok = (
             dijkstra_res["found"]
             and astar_res["found"]
-            and admin_exists
+            and (admin_exists or exclude_demo_users)
             and kb_count >= 14
             and monitoring["total_nodes"] >= 109
             and monitoring["total_edges"] >= 129
@@ -374,6 +395,7 @@ def main() -> int:
     parser.add_argument("--source", required=True, help="Source SQLAlchemy/SQLite URL (e.g. sqlite:///./campus_connect.db)")
     parser.add_argument("--target", default=os.environ.get("DATABASE_URL", ""), help="Target DATABASE_URL")
     parser.add_argument("--dry-run", action="store_true", help="Inspect without writing")
+    parser.add_argument("--exclude-demo-users", action="store_true", help="Skip pre-seeded student/faculty/admin demo accounts so production INITIAL_ADMIN_* handles admin creation cleanly")
     parser.add_argument("--verify-only", action="store_true", help="Skip inserts and run verification checks only")
     parser.add_argument("--report", default="", help="Optional JSON output report file path")
     args = parser.parse_args()
@@ -384,9 +406,18 @@ def main() -> int:
 
     output: Dict[str, Any] = {}
     if not args.verify_only:
-        output["migration"] = migrate_database(args.source, args.target, dry_run=args.dry_run)
+        output["migration"] = migrate_database(
+            args.source,
+            args.target,
+            dry_run=args.dry_run,
+            exclude_demo_users=args.exclude_demo_users,
+        )
     if not args.dry_run:
-        output["verification"] = verify_migration(args.source, args.target)
+        output["verification"] = verify_migration(
+            args.source,
+            args.target,
+            exclude_demo_users=args.exclude_demo_users,
+        )
 
     text_out = json.dumps(output, indent=2)
     print(text_out)

@@ -209,3 +209,16 @@ def test_alembic_existing_sqlite_non_destructive_and_repeatable_migration(tmp_pa
     assert exp["row_counts"]["campus_nodes"] == 109
     assert exp["row_counts"]["campus_edges"] == 129
     assert exp["row_counts"]["users"] == 3
+
+    # 4. Also verify --exclude-demo-users preserves all campus data without weak dev users
+    prod_target = tmp_path / "prod_no_demo_users.db"
+    prod_url = f"sqlite:///{prod_target.as_posix()}"
+    command.upgrade(_make_alembic_cfg(prod_url), "head")
+    prod_mig = migrate_database(src_url, prod_url, exclude_demo_users=True)
+    assert prod_mig["tables"]["users"]["inserted"] == 0
+    assert prod_mig["tables"]["campus_nodes"]["inserted"] == 109
+    assert prod_mig["tables"]["campus_edges"]["inserted"] == 129
+    assert prod_mig["tables"]["navigation_history"]["inserted"] == 59
+    prod_ver = verify_migration(src_url, prod_url, exclude_demo_users=True)
+    assert prod_ver["passed"] is True
+    assert all(v == 0 for v in prod_ver["fk_orphan_counts"].values())
