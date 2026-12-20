@@ -22,6 +22,7 @@ from app.config import Settings  # noqa: E402
 from app.database import Base, create_engine_for_url, normalize_database_url  # noqa: E402
 from app.ml.walking_predictor import WalkingTimePredictor  # noqa: E402
 import app.models  # noqa: E402, F401
+from export_postgres_backup import export_logical_backup  # noqa: E402
 from migrate_sqlite_to_postgres import migrate_database, verify_migration  # noqa: E402
 
 
@@ -47,11 +48,13 @@ def test_database_url_normalization_and_engine_builder():
     )
     assert normalize_database_url("sqlite:///./campus_connect.db") == "sqlite:///./campus_connect.db"
 
-    pg_engine = create_engine_for_url("postgres://campus_user:pw@localhost:5432/campus_db")
+    pg_engine = create_engine_for_url("postgresql://campus_user:pw@ep-example-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require")
     try:
         assert pg_engine.dialect.name == "postgresql"
         assert pg_engine.driver == "psycopg"
         assert pg_engine.pool._pre_ping is True
+        assert pg_engine.pool._recycle == 300
+        assert pg_engine.pool.size() == 3
     finally:
         pg_engine.dispose()
 
@@ -199,3 +202,10 @@ def test_alembic_existing_sqlite_non_destructive_and_repeatable_migration(tmp_pa
     assert report["app_queries"]["route_S2W_to_D_dijkstra_found"] is True
     assert report["app_queries"]["route_L_to_LIB_astar_kn_found"] is True
     assert report["app_queries"]["active_admin_present"] is True
+
+    backup_json = tmp_path / "logical_export.json"
+    exp = export_logical_backup(tgt_url, backup_json)
+    assert backup_json.exists()
+    assert exp["row_counts"]["campus_nodes"] == 109
+    assert exp["row_counts"]["campus_edges"] == 129
+    assert exp["row_counts"]["users"] == 3

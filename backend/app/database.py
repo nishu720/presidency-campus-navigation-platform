@@ -27,9 +27,12 @@ def create_engine_for_url(database_url: str):
     if sqlite:
         kwargs["connect_args"] = {"check_same_thread": False}
     else:
-        kwargs["pool_size"] = 5
-        kwargs["max_overflow"] = 10
-        kwargs["pool_recycle"] = 1800
+        # Disable server-side prepared statements for Neon PgBouncer transaction pooling (-pooler)
+        # and recycle connections every 5 minutes to align with Neon Free scale-to-zero suspend.
+        kwargs["connect_args"] = {"prepare_threshold": None}
+        kwargs["pool_size"] = 3
+        kwargs["max_overflow"] = 5
+        kwargs["pool_recycle"] = 300
 
     eng = create_engine(url, **kwargs)
     if sqlite:

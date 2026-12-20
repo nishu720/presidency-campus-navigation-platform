@@ -102,7 +102,7 @@ def train_and_evaluate(save: bool = True) -> Tuple[Pipeline, Dict]:
     rf_pipeline = Pipeline(
         steps=[
             ("prep", pre),
-            ("reg", RandomForestRegressor(n_estimators=90, max_depth=14, min_samples_leaf=2, random_state=42, n_jobs=-1)),
+            ("reg", RandomForestRegressor(n_estimators=90, max_depth=14, min_samples_leaf=2, random_state=42, n_jobs=1)),
         ]
     )
     rf_pipeline.fit(X_train, y_train)

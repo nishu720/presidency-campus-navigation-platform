@@ -1,13 +1,6 @@
 # Render Blueprint for Presidency University - Campus Connect 3D
-# Single Web Service (FastAPI serving compiled React dist) + Managed PostgreSQL.
-# Defaults to free tier plans; upgrade plans explicitly in Render Dashboard if needed.
-
-databases:
-  - name: presidency-campus-connect-db
-    databaseName: presidency_campus_connect
-    user: campus_connect_user
-    plan: free
-    region: singapore
+# Free-first single Web Service (FastAPI serving compiled React dist) paired with external Neon Free PostgreSQL.
+# Outbound SMTP ports (25/465/587) are blocked on Render Free Web Services; SMTP_* remains unset by default.
 
 services:
   - type: web
@@ -25,14 +18,16 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: "3.10.16"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
       - key: APP_NAME
         value: "Presidency University - Campus Connect 3D"
       - key: APP_ENV
         value: "production"
       - key: DATABASE_URL
-        fromDatabase:
-          name: presidency-campus-connect-db
-          property: connectionString
+        sync: false
       - key: JWT_SECRET_KEY
         generateValue: true
       - key: JWT_ALGORITHM
@@ -51,26 +46,6 @@ services:
         sync: false
       - key: INITIAL_ADMIN_FULL_NAME
         value: "Campus Operations Admin"
-      - key: SMTP_HOST
-        sync: false
-      - key: SMTP_PORT
-        value: "587"
-      - key: SMTP_USERNAME
-        sync: false
-      - key: SMTP_PASSWORD
-        sync: false
-      - key: SMTP_FROM_EMAIL
-        sync: false
-      - key: SMTP_FROM_NAME
-        value: "Presidency University Campus Connect 3D"
-      - key: SMTP_USE_TLS
-        value: "true"
-      - key: SMTP_USE_SSL
-        value: "false"
-      - key: PASSWORD_RESET_TOKEN_EXPIRE_MINUTES
-        value: "15"
-      - key: PASSWORD_RESET_URL_BASE
-        sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
