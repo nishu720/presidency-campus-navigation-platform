@@ -1,0 +1,50 @@
+# Python & Virtual Environments
+.venv/
+venv/
+env/
+backend/.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node & Frontend Builds
+node_modules/
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+.vite/
+
+# Environment Variables & Secrets (keep .env.example!)
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+frontend/.env
+frontend/.env.*
+*.pem
+*.key
+*.crt
+
+# Local SQLite Databases & Backups (preserve backend/campus_connect.db locally, never commit!)
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+*.bak
+backups/
+
+# Logs, OS & Editor Files
+*.log
+logs/
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

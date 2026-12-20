@@ -1,0 +1,21 @@
+{
+  "model": "Random Forest Regressor (90 trees)",
+  "baseline": "Multiple Linear Regression",
+  "dataset_samples": 2400,
+  "train_samples": 1920,
+  "test_samples": 480,
+  "rf_mae_sec": 4.84,
+  "rf_rmse_sec": 6.77,
+  "rf_r2": 0.986,
+  "lr_mae_sec": 9.44,
+  "lr_rmse_sec": 12.47,
+  "lr_r2": 0.9525,
+  "features": [
+    "distance_m",
+    "congestion",
+    "pathway_type",
+    "weather",
+    "time_slot"
+  ],
+  "trained_and_evaluated": true
+}

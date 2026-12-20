@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Presidency University – Campus Connect 3D</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-slate-50 text-slate-900 antialiased">
+    <div id="root"></div>
+
+    <!-- Local Three.js r128 + exact unmodified v5 3D campus & indoor models -->
+    <script src="/vendor/three.min.js"></script>
+    <script src="/vendor/OrbitControls.js"></script>
+    <script src="/legacy3d/mapimg.js"></script>
+    <script>
+      // Shared global placeholders populated dynamically from backend /api/campus/graph
+      var CAMPUS_CONFIG = {
+        scale3D: 0.1,
+        metersPerPixel: 1.2,
+        mapWidth: 755,
+        mapHeight: 1065,
+        tourUrl: "https://www.immersivetourz.com/presidencyuniversity/index.html",
+        gpsBounds: { latN: 13.1748, latS: 13.1688, lonW: 77.5335, lonE: 77.5388 },
+      };
+      var NODES = {};
+      var BUILDINGS = [];
+      var PARKING_LOTS = [];
+      class MinHeap {
+        constructor() { this.heap = []; }
+        get size() { return this.heap.length; }
+        push(key, priority) {
+          this.heap.push([priority, key]);
+          let i = this.heap.length - 1;
+          while (i > 0) {
+            const p = (i - 1) >> 1;
+            if (this.heap[p][0] <= this.heap[i][0]) break;
+            [this.heap[p], this.heap[i]] = [this.heap[i], this.heap[p]];
+            i = p;
+          }
+        }
+        pop() {
+          if (!this.heap.length) return null;
+          const top = this.heap[0], last = this.heap.pop();
+          if (this.heap.length) {
+            this.heap[0] = last;
+            let i = 0;
+            for (;;) {
+              const l = 2 * i + 1, r = l + 1;
+              let s = i;
+              if (l < this.heap.length && this.heap[l][0] < this.heap[s][0]) s = l;
+              if (r < this.heap.length && this.heap[r][0] < this.heap[s][0]) s = r;
+              if (s === i) break;
+              [this.heap[s], this.heap[i]] = [this.heap[i], this.heap[s]];
+              i = s;
+            }
+          }
+          return top;
+        }
+      }
+    </script>
+    <script src="/legacy3d/indoor_data.js"></script>
+    <script src="/legacy3d/scene3d.js"></script>
+    <script src="/legacy3d/indoor.js"></script>
+    <script>
+      window.__LEGACY_3D__ = {
+        CampusScene3D: CampusScene3D,
+        IndoorView: IndoorView,
+        IndoorRegistry: IndoorRegistry,
+        syncCampusData: function (config, nodesObj, buildingsArr, parkingArr) {
+          if (config) Object.assign(CAMPUS_CONFIG, config);
+          Object.keys(NODES).forEach(function (k) { delete NODES[k]; });
+          Object.assign(NODES, nodesObj);
+          BUILDINGS.splice(0, BUILDINGS.length);
+          buildingsArr.forEach(function (b) { BUILDINGS.push(b); });
+          PARKING_LOTS.splice(0, PARKING_LOTS.length);
+          parkingArr.forEach(function (p) { PARKING_LOTS.push(p); });
+          if (IndoorRegistry && IndoorRegistry._cache) {
+            IndoorRegistry._cache = {};
+          }
+        },
+      };
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
