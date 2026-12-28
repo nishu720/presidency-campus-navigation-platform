@@ -7,7 +7,7 @@ import { api } from "../services/api";
 export const StudentDashboard: React.FC = () => {
   const { user, refreshUser } = useAuth();
   const [dash, setDash] = useState<any>(null);
-  const [fromOverride, setFromOverride] = useState("L");
+  const [fromOverride, setFromOverride] = useState("F");
   const [toOverride, setToOverride] = useState("D");
   const [editing, setEditing] = useState(false);
   const [fullName, setFullName] = useState(user?.full_name || "");
@@ -115,7 +115,7 @@ export const StudentDashboard: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        setFromOverride(f.node_id === "L" ? "MG" : "L");
+                        setFromOverride(f.node_id === "F" ? "MG" : "F");
                         setToOverride(f.node_id);
                       }}
                       className="font-bold text-[#0c1f3f] hover:underline truncate text-left"

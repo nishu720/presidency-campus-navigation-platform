@@ -27,6 +27,7 @@ import type { LanguageCode } from "../types/campus";
 
 interface VoiceAssistantWidgetProps {
   language: LanguageCode;
+  englishOnly?: boolean;
   onLanguageChange: (lang: LanguageCode) => void;
   onTranscript: (text: string) => void;
   lastSpokenText: string;
@@ -38,6 +39,7 @@ interface VoiceAssistantWidgetProps {
 
 export const VoiceAssistantWidget: React.FC<VoiceAssistantWidgetProps> = ({
   language,
+  englishOnly = false,
   onLanguageChange,
   onTranscript,
   lastSpokenText,
@@ -46,6 +48,7 @@ export const VoiceAssistantWidget: React.FC<VoiceAssistantWidgetProps> = ({
   speakerEnabled,
   onToggleSpeaker,
 }) => {
+  const activeLang: LanguageCode = englishOnly ? "en" : language;
   const [listening, setListening] = useState(false);
   const [playbackState, setPlaybackState] = useState<TtsPlaybackState>("idle");
   const [recognizedText, setRecognizedText] = useState("");
@@ -61,9 +64,9 @@ export const VoiceAssistantWidget: React.FC<VoiceAssistantWidgetProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const animRef = useRef<number>(0);
 
-  const ui = UI_TEXT[language];
-  const langMeta = useMemo(() => LANGUAGES.find((l) => l.code === language) || LANGUAGES[0], [language]);
-  const recognitionLocale = RECOGNITION_LOCALES[language];
+  const ui = UI_TEXT[activeLang];
+  const langMeta = useMemo(() => LANGUAGES.find((l) => l.code === activeLang) || LANGUAGES[0], [activeLang]);
+  const recognitionLocale = RECOGNITION_LOCALES[activeLang];
   const speechRecSupported = isSpeechRecognitionAvailable();
 
   const stopSpeaking = () => {
@@ -71,10 +74,10 @@ export const VoiceAssistantWidget: React.FC<VoiceAssistantWidgetProps> = ({
     setPlaybackState("idle");
   };
 
-  const speakText = (text: string, targetLang: LanguageCode = language) => {
+  const speakText = (text: string, targetLang: LanguageCode = activeLang) => {
     if (!text.trim() || !speakerEnabled) return;
     ttsCtrlRef.current.speak(text, {
-      lang: targetLang,
+      lang: englishOnly ? "en" : targetLang,
       rate: speechRate,
       preferredVoiceURI,
       onStateChange: setPlaybackState,
@@ -84,13 +87,13 @@ export const VoiceAssistantWidget: React.FC<VoiceAssistantWidgetProps> = ({
 
   // Subscribe to async browser voice loading (`voiceschanged`) per language
   useEffect(() => {
-    const syncVoices = () => setBrowserVoices(getVoicesForLanguage(language));
+    const syncVoices = () => setBrowserVoices(getVoicesForLanguage(activeLang));
     syncVoices();
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.addEventListener("voiceschanged", syncVoices);
       return () => window.speechSynthesis.removeEventListener("voiceschanged", syncVoices);
     }
-  }, [language]);
+  }, [activeLang]);
 
   // Strict Language-Switch Isolation: stop ongoing playback & recognition immediately
   useEffect(() => {
@@ -102,13 +105,13 @@ export const VoiceAssistantWidget: React.FC<VoiceAssistantWidgetProps> = ({
     setStatusNote(null);
     setCanRetryMic(false);
     setPreferredVoiceURI("auto");
-  }, [language]);
+  }, [activeLang]);
 
   // Auto-speak ONLY when `lastSpokenText` updates and matches the active UI language
   useEffect(() => {
-    const effectiveLang = spokenLanguage || language;
-    if (lastSpokenText && speakerEnabled && effectiveLang === language) {
-      speakText(lastSpokenText, language);
+    const effectiveLang = spokenLanguage || activeLang;
+    if (lastSpokenText && speakerEnabled && effectiveLang === activeLang) {
+      speakText(lastSpokenText, activeLang);
     }
   }, [lastSpokenText, spokenLanguage]);
 
@@ -160,7 +163,7 @@ export const VoiceAssistantWidget: React.FC<VoiceAssistantWidgetProps> = ({
     stopSpeaking();
     setStatusNote(null);
     setCanRetryMic(false);
-    recCtrlRef.current.start(language, {
+    recCtrlRef.current.start(activeLang, {
       onStart: () => {
         setListening(true);
         setRecognizedText("");
@@ -201,7 +204,7 @@ export const VoiceAssistantWidget: React.FC<VoiceAssistantWidgetProps> = ({
     ? `“${recognizedText}”`
     : ui.tapToSpeak;
 
-  const canRepeat = Boolean(lastSpokenText && (!spokenLanguage || spokenLanguage === language));
+  const canRepeat = Boolean(lastSpokenText && (!spokenLanguage || spokenLanguage === activeLang));
 
   return (
     <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-3">
@@ -231,18 +234,20 @@ export const VoiceAssistantWidget: React.FC<VoiceAssistantWidgetProps> = ({
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
           </button>
-          <select
-            aria-label="Voice Assistant Language"
-            value={language}
-            onChange={(e) => onLanguageChange(e.target.value as LanguageCode)}
-            className="text-xs font-bold border border-slate-300 rounded-lg px-2 py-1 bg-slate-50 text-[#0c1f3f]"
-          >
-            {LANGUAGES.map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.native} ({l.name})
-              </option>
-            ))}
-          </select>
+          {!englishOnly && (
+            <select
+              aria-label="Voice Assistant Language"
+              value={activeLang}
+              onChange={(e) => onLanguageChange(e.target.value as LanguageCode)}
+              className="text-xs font-bold border border-slate-300 rounded-lg px-2 py-1 bg-slate-50 text-[#0c1f3f]"
+            >
+              {LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.native} ({l.name})
+                </option>
+              ))}
+            </select>
+          )}
         </div>
       </div>
 
@@ -310,7 +315,7 @@ export const VoiceAssistantWidget: React.FC<VoiceAssistantWidgetProps> = ({
 
         <button
           type="button"
-          onClick={() => canRepeat && speakText(lastSpokenText, language)}
+          onClick={() => canRepeat && speakText(lastSpokenText, activeLang)}
           disabled={!canRepeat}
           className="inline-flex items-center justify-center gap-1 py-2 px-1 rounded-lg font-bold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
         >

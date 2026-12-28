@@ -35,6 +35,7 @@ def floor_label(f: int) -> str:
 
 
 GROUND_SPECIAL = {
+    "F": ["Department Office", "Faculty Room", "Seminar Hall 2", "Reading Room", "Student Help Desk", "Meeting Room", "Lab Store", "Notice Room"],
     "ADM": ["Admission Enquiry Desk", "Counselling Room", "Document Verification", "Cashier / Fee Desk", "Director of Admissions", "Waiting Lounge"],
     "REG": ["Registrar's Cabin", "Examination Section", "Records Room", "Certificates Counter", "Deputy Registrar", "Student Help Desk"],
     "HR": ["HR Reception", "HR Manager Cabin", "Payroll Section", "Recruitment Cell", "Admin Office", "Conference Room"],

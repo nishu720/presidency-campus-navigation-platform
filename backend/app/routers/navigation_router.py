@@ -21,6 +21,7 @@ def compute_route(
     db: Session = Depends(get_db),
     user: Optional[User] = Depends(get_current_user_optional),
 ):
+    effective_lang = "en" if (user and user.role in ("student", "faculty")) else payload.language
     try:
         return calculate_routes(
             db=db,
@@ -31,7 +32,7 @@ def compute_route(
             congestion=payload.congestion,
             weather=payload.weather,
             time_slot=payload.time_slot,
-            language=payload.language,
+            language=effective_lang,
             user_id=user.id if user else None,
             role=user.role if user else "visitor",
             record_history=payload.record_history,
@@ -41,7 +42,11 @@ def compute_route(
 
 
 @router.post("/indoor")
-def compute_indoor_route(payload: IndoorRouteRequest, db: Session = Depends(get_db)):
+def compute_indoor_route(
+    payload: IndoorRouteRequest,
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_roles("student", "faculty", "admin")),
+):
     try:
         return calculate_indoor_route(
             db=db,

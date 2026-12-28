@@ -12,7 +12,7 @@ import { api } from "../services/api";
 export const FacultyDashboard: React.FC = () => {
   const { user } = useAuth();
   const [dash, setDash] = useState<any>(null);
-  const [fromOverride, setFromOverride] = useState("L");
+  const [fromOverride, setFromOverride] = useState("F");
   const [toOverride, setToOverride] = useState("HR");
 
   const loadDash = () => {

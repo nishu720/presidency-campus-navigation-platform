@@ -52,6 +52,10 @@ BOT_MESSAGES: Dict[str, Dict[str, str]] = {
         "tour": "Opening the 360 degree Immersive Campus Tour for Presidency University!",
         "sim": "Starting Live Walk Simulation on the campus map!",
         "indoor": "Opening the 3D indoor view for **{block}** to guide you to room **{room}**.",
+        "visitor_outdoor_only": (
+            "Visitor navigation is restricted to outdoor campus routes only — indoor classroom, academic block, and Auditorium access is limited to logged-in students, faculty, and staff. "
+            "I can guide you to the outside entrance of **{block}**."
+        ),
         "same_place": "You are already at **{dst}**! Pick a different destination to calculate a route.",
         "greeting": "Hello! Welcome to Presidency University Campus Connect. How can I help you navigate campus blocks, facilities, parking, or food points today?",
         "thanks": "You are welcome! Feel free to ask anytime if you need walking directions or campus information.",
@@ -69,6 +73,7 @@ BOT_MESSAGES: Dict[str, Dict[str, str]] = {
         "tour": "ಪ್ರೆಸಿಡೆನ್ಸಿ ವಿಶ್ವವಿದ್ಯಾಲಯದ 360 ಡಿಗ್ರಿ ವರ್ಚುವಲ್ ಕ್ಯಾಂಪಸ್ ಪ್ರವಾಸವನ್ನು ತೆರೆಯಲಾಗುತ್ತಿದೆ.",
         "sim": "ಕ್ಯಾಂಪಸ್ ನಕ್ಷೆಯಲ್ಲಿ ಲೈವ್ ನಡಿಗೆ ಸಿಮ್ಯುಲೇಶನ್ ಪ್ರಾರಂಭಿಸಲಾಗುತ್ತಿದೆ.",
         "indoor": "**{block}** ಒಳಾಂಗಣ 3D ನೋಟವನ್ನು ತೆರೆಯಲಾಗುತ್ತಿದೆ — ಕೊಠಡಿ **{room}**.",
+        "visitor_outdoor_only": "ಸಂದರ್ಶಕರ ಮಾರ್ಗದರ್ಶನವು ಹೊರಗಿನ ಕ್ಯಾಂಪಸ್ ದಾರಿಗಳಿಗೆ ಮಾತ್ರ ಸೀಮಿತವಾಗಿದೆ; ಒಳಾಂಗಣ ಕೊಠಡಿಗಳು ಮತ್ತು ಸಭಾಂಗಣದ ಪ್ರವೇಶವು ಲಾಗಿನ್ ಆದ ವಿದ್ಯಾರ್ಥಿಗಳು ಮತ್ತು ಅಧ್ಯಾಪಕರಿಗೆ ಮಾತ್ರ ಲಭ್ಯವಿದೆ. **{block}** ಹೊರಗಿನ ಪ್ರವೇಶದ್ವಾರದ ದಾರಿ ಇಲ್ಲಿದೆ.",
         "same_place": "ನೀವು ಈಗಾಗಲೇ **{dst}** ನಲ್ಲಿ ಇದ್ದೀರಿ. ದಯವಿಟ್ಟು ಬೇರೆ ಸ್ಥಳವನ್ನು ಆಯ್ಕೆಮಾಡಿ.",
         "greeting": "ನಮಸ್ಕಾರ! ಪ್ರೆಸಿಡೆನ್ಸಿ ವಿಶ್ವವಿದ್ಯಾಲಯ ಕ್ಯಾಂಪಸ್ ಸಹಾಯಕಕ್ಕೆ ಸ್ವಾಗತ. ಬ್ಲಾಕ್‌ಗಳು, ಗ್ರಂಥಾಲಯ, ಪಾರ್ಕಿಂಗ್ ಅಥವಾ ದಾರಿಗಳ ಬಗ್ಗೆ ಕೇಳಿ.",
         "thanks": "ಧನ್ಯವಾದಗಳು! ಕ್ಯಾಂಪಸ್ ದಿಕ್ಕುಗಳು ಅಥವಾ ಸೌಲಭ್ಯಗಳ ಮಾಹಿತಿ ಬೇಕಿದ್ದರೆ ಯಾವಾಗ ಬೇಕಾದರೂ ಕೇಳಿ.",
@@ -86,6 +91,7 @@ BOT_MESSAGES: Dict[str, Dict[str, str]] = {
         "tour": "प्रेसीडेंसी विश्वविद्यालय का 360 डिग्री वर्चुअल कैंपस टूर खोला जा रहा है।",
         "sim": "परिसर मानचित्र पर लाइव पैदल सिमुलेशन शुरू किया जा रहा है।",
         "indoor": "**{block}** का 3D इनडोर दृश्य खोला जा रहा है — कमरा **{room}**।",
+        "visitor_outdoor_only": "आगंतुक मार्गदर्शन केवल बाहरी परिसर मार्गों तक सीमित है; कक्षाओं, शैक्षणिक ब्लॉक और सभागार का आंतरिक प्रवेश केवल लॉग-इन छात्रों और संकाय के लिए उपलब्ध है। **{block}** के बाहरी प्रवेश द्वार का मार्ग यहाँ दिया गया है।",
         "same_place": "आप पहले से ही **{dst}** पर हैं। मार्ग देखने के लिए कोई अन्य गंतव्य चुनें।",
         "greeting": "नमस्ते! प्रेसीडेंसी विश्वविद्यालय कैंपस सहायक में आपका स्वागत है। आप किसी भी ब्लॉक, पुस्तकालय, पार्किंग या रास्ते के बारे में पूछ सकते हैं।",
         "thanks": "आपका स्वागत है! परिसर में दिशा-निर्देश या अन्य जानकारी के लिए कभी भी पूछें।",
@@ -103,6 +109,7 @@ BOT_MESSAGES: Dict[str, Dict[str, str]] = {
         "tour": "பிரெசிடென்சி பல்கலைக்கழக 360 டிகிரி மெய்நிகர் வளாக சுற்றுலா திறக்கப்படுகிறது.",
         "sim": "வளாக வரைபடத்தில் நேரடி நடை உருவகப்படுத்துதல் தொடங்கப்படுகிறது.",
         "indoor": "**{block}** உள் 3D காட்சி திறக்கப்படுகிறது — அறை **{room}**.",
+        "visitor_outdoor_only": "பார்வையாளர் வழிகாட்டல் வெளிப்புற வளாகப் பாதைகளுக்கு மட்டுமே; வகுப்பறைகள் மற்றும் அரங்கத்தின் உட்புற அணுகல் உள்நுழைந்த மாணவர்கள் மற்றும் ஆசிரியர்களுக்கு மட்டுமே. **{block}** வெளிப்புற நுழைவாயிலுக்கான வழி இங்கே உள்ளது.",
         "same_place": "நீங்கள் ஏற்கனவே **{dst}** இல் உள்ளீர்கள். வேறு இடத்தைத் தேர்ந்தெடுக்கவும்.",
         "greeting": "வணக்கம்! பிரெசிடென்சி பல்கலைக்கழக வளாக உதவியாளருக்கு வரவேற்கிறோம். கல்விப் பிரிவுகள், நூலகம், பார்க்கிங் அல்லது வழிகள் பற்றி கேளுங்கள்.",
         "thanks": "நன்றி! வளாக வழிகாட்டல் அல்லது வசதிகள் குறித்து எப்போது வேண்டுமானாலும் கேட்கலாம்.",
@@ -120,6 +127,7 @@ BOT_MESSAGES: Dict[str, Dict[str, str]] = {
         "tour": "ప్రెసిడెన్సీ యూనివర్సిటీ 360 డిగ్రీల వర్చువల్ క్యాంపస్ టూర్ తెరవబడుతోంది.",
         "sim": "క్యాంపస్ మ్యాప్‌పై లైవ్ వాక్ సిమ్యులేషన్ ప్రారంభించబడుతోంది.",
         "indoor": "**{block}** ఇండోర్ 3D వీక్షణ తెరవబడుతోంది — గది **{room}**.",
+        "visitor_outdoor_only": "సందర్శకుల మార్గదర్శనం బయటి క్యాంపస్ దారులకు మాత్రమే పరిమితం; తరగతి గదులు మరియు ఆడిటోరియం లోపలి ప్రవేశం లాగిన్ అయిన విద్యార్థులు మరియు అధ్యాపకులకు మాత్రమే అందుబాటులో ఉంటుంది. **{block}** బయటి ప్రవేశ ద్వారం మార్గం ఇక్కడ ఉంది.",
         "same_place": "మీరు ఇప్పటికే **{dst}** వద్ద ఉన్నారు. మరొక గమ్యస్థానాన్ని ఎంచుకోండి.",
         "greeting": "నమస్కారం! ప్రెసిడెన్సీ యూనివర్సిటీ క్యాంపస్ సహాయకునికి స్వాగతం. బ్లాక్‌లు, గ్రంథాలయం, పార్కింగ్ లేదా దారుల గురించి అడగండి.",
         "thanks": "ధన్యవాదాలు! క్యాంపస్ దిశలు లేదా సౌకర్యాల సమాచారం కోసం ఎప్పుడైనా అడగవచ్చు.",
@@ -137,6 +145,7 @@ BOT_MESSAGES: Dict[str, Dict[str, str]] = {
         "tour": "പ്രസിഡൻസി യൂണിവേഴ്സിറ്റി 360 ഡിഗ്രി വെർച്വൽ ക്യാമ്പസ് ടൂർ തുറക്കുന്നു.",
         "sim": "ക്യാമ്പസ് മാപ്പിൽ ലൈവ് വാക്ക് സിമുലേഷൻ ആരംഭിക്കുന്നു.",
         "indoor": "**{block}** ഇൻഡോർ 3D കാഴ്ച തുറക്കുന്നു — മുറി **{room}**.",
+        "visitor_outdoor_only": "സന്ദർശകർക്കുള്ള വഴികാട്ടി പുറത്തെ ക്യാമ്പസ് പാതകളിൽ മാത്രം പരിമിതപ്പെടുത്തിയിരിക്കുന്നു; ക്ലാസ് മുറികളിലും ഓഡിറ്റോറിയത്തിനകത്തുമുള്ള പ്രവേശനം ലോഗിൻ ചെയ്ത വിദ്യാർത്ഥികൾക്കും അധ്യാപകർക്കും മാത്രമാണ്. **{block}** പുറം കവാടത്തിലേക്കുള്ള വഴി ഇതാ.",
         "same_place": "നിങ്ങൾ ഇതിനകം **{dst}** എന്ന സ്ഥലത്താണ്. മറ്റൊരു ലക്ഷ്യസ്ഥാനം തിരഞ്ഞെടുക്കുക.",
         "greeting": "നമസ്കാരം! പ്രസിഡൻസി യൂണിവേഴ്സിറ്റി ക്യാമ്പസ് അസിസ്റ്റന്റിലേക്ക് സ്വാഗതം. ബ്ലോക്കുകൾ, ലൈബ്രറി, പാർക്കിംഗ്, വഴികൾ എന്നിവയെക്കുറിച്ച് ചോദിക്കാം.",
         "thanks": "നന്ദി! ക്യാമ്പസ് വഴികളോ സൗകര്യങ്ങളോ അറിയാൻ എപ്പോൾ വേണമെങ്കിലും ചോദിക്കാം.",
@@ -294,7 +303,7 @@ def ask_campus_assistant(
     db: Session,
     query: str,
     language: str = "en",
-    current_source: str = "L",
+    current_source: str = "F",
     algo: str = "dijkstra",
     weight_mode: str = "distance",
     congestion: float = 0.0,
@@ -303,14 +312,14 @@ def ask_campus_assistant(
     user_id: Optional[int] = None,
     role: str = "visitor",
 ) -> dict:
-    lang = language if language in SUPPORTED_LANGUAGES else "en"
+    lang = "en" if role in ("student", "faculty") else (language if language in SUPPORTED_LANGUAGES else "en")
     msg_t = BOT_MESSAGES.get(lang, BOT_MESSAGES["en"])
     clean_query = normalize_spoken_query(query)
 
     nodes = db.query(CampusNode).all()
     valid_nodes = {n.id: (n.name or "") for n in nodes if n.name}
     if current_source not in valid_nodes:
-        current_source = "L" if "L" in valid_nodes else "MG"
+        current_source = "F" if (role != "visitor" and "F" in valid_nodes) else ("MG" if "MG" in valid_nodes else "L")
 
     # Check indoor room request first e.g. "take me to D-305 by lift"
     rm = re.search(r"\b([a-z]{1,3})\s*[-\s]\s*(\d{3})\b", clean_query, re.I)
@@ -319,11 +328,72 @@ def ask_campus_assistant(
         room_id = f"{blk}-{rm.group(2)}"
         bld = db.query(Building).filter(Building.id == blk).first()
         if bld:
+            block_local = localize_node_name(blk, bld.name, lang, for_speech=False)
+            block_speech = localize_node_name(blk, bld.name, lang, for_speech=True)
+
+            # Visitors stay strictly outdoors: compute route to the building exterior instead of opening indoor mode
+            if role == "visitor":
+                nav_result = None
+                ext_extra = ""
+                ext_speech = ""
+                if current_source != blk and blk in valid_nodes:
+                    nav_result = calculate_routes(
+                        db=db,
+                        source_id=current_source,
+                        destination_id=blk,
+                        algo=algo,
+                        weight_mode=weight_mode,
+                        congestion=congestion,
+                        weather=weather,
+                        time_slot=time_slot,
+                        language=lang,
+                        user_id=user_id,
+                        role=role,
+                        record_history=True,
+                    )
+                    if nav_result.get("found"):
+                        best = nav_result["routes"][0]
+                        src_local = localize_node_name(current_source, nav_result["source_name"], lang, for_speech=False)
+                        src_speech = localize_node_name(current_source, nav_result["source_name"], lang, for_speech=True)
+                        ext_extra = "\n\n" + msg_t["nav_intro"].format(
+                            src=src_local, dst=block_local, dist=best["distance_m"],
+                            time=best["formatted_time"], turns=best["turns_count"],
+                        )
+                        ext_speech = " " + msg_t["nav_intro"].format(
+                            src=src_speech, dst=block_speech, dist=best["distance_m"],
+                            time=best["formatted_time"], turns=best["turns_count"],
+                        )
+                reply = msg_t["visitor_outdoor_only"].format(block=block_local) + ext_extra
+                speech_raw = msg_t["visitor_outdoor_only"].format(block=block_speech) + ext_speech
+                validated = validate_language_output(reply, lang, reply)
+                speech_clean = prepare_speech_text(speech_raw, lang)
+                db.add(
+                    ChatbotLog(
+                        user_id=user_id, role=role, language=lang, query_text=query,
+                        detected_intent="navigation", matched_node_ids=blk,
+                        was_answered=True, response_preview=validated["text"][:240],
+                    )
+                )
+                db.commit()
+                return {
+                    "reply": validated["text"],
+                    "speech_text": speech_clean,
+                    "intent": "navigation",
+                    "language": lang,
+                    "was_answered": True,
+                    "translation_validation": {"valid": validated["valid"], "fallback_used": validated["fallback_used"], "issues": validated["issues"]},
+                    "action": (
+                        {"type": "navigate", "source_id": current_source, "destination_id": blk}
+                        if nav_result and nav_result.get("found")
+                        else None
+                    ),
+                    "navigation": nav_result,
+                    "kb_sources": [],
+                }
+
             mode = "lift" if re.search(r"\blift|elevator\b", clean_query, re.I) else (
                 "stairs" if re.search(r"\bstair", clean_query, re.I) else "auto"
             )
-            block_local = localize_node_name(blk, bld.name, lang, for_speech=False)
-            block_speech = localize_node_name(blk, bld.name, lang, for_speech=True)
             reply = msg_t["indoor"].format(block=block_local, room=room_id, mode=mode)
             speech_raw = msg_t["indoor"].format(block=block_speech, room=room_id, mode=mode)
             validated = validate_language_output(reply, lang, reply)

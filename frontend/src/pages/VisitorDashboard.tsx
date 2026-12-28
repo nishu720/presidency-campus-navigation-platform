@@ -6,13 +6,14 @@ import { NavigationWorkspace } from "../components/NavigationWorkspace";
 export const VisitorDashboard: React.FC = () => {
   const [params] = useSearchParams();
   const to = params.get("to") || "AUD";
-  const from = params.get("from") || (to === "L" ? "MG" : "L");
+  const from = params.get("from") || (to === "MG" ? "AUD" : "MG");
 
   return (
     <div className="lg:pb-10">
       <NavigationWorkspace
         initialFrom={from}
         initialTo={to}
+        allowIndoor={false}
         roleBanner={
           <div className="pu-navy-grad text-white rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
             <div className="flex items-center gap-2.5">

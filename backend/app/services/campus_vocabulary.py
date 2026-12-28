@@ -211,6 +211,7 @@ ASR_NORMALIZATION_RULES: List[Tuple[re.Pattern, str]] = [
     (re.compile(r"\b(?:l\s*[-]\s*block|el\s+block|hell\s+block|lblock|yell\s+block)\b", re.I), "L Block"),
     (re.compile(r"\b([efhjknpqrsu])\s*[-]\s*block\b", re.I), lambda m: f"{m.group(1).upper()} Block"),  # type: ignore[arg-type]
     (re.compile(r"\b(?:h\s+r\s+plaza|hr\s+plaza|h\.r\.?\s*block|h\s+r\s+block)\b", re.I), "HR Block"),
+    (re.compile(r"\b(?:seminar\s+hall\s*(?:two|2|ii)|f\s*[-]\s*003)\b", re.I), "Seminar Hall 2"),
     (re.compile(r"\b(?:fountain\s+circle|water\s+fountain)\b", re.I), "Fountain"),
     (re.compile(r"\b(?:medical\s+cent(?:er|re)|campus\s+clinic|health\s+cent(?:er|re))\b", re.I), "Medical Room"),
     (re.compile(r"\b(?:student\s+(?:two|2)\s*wheeler(?:\s+parking)?|bike\s+parking)\b", re.I), "Student 2-Wheeler Parking"),

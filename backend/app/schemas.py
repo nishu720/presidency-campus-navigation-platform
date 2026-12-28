@@ -87,7 +87,7 @@ class IndoorRouteRequest(BaseModel):
 class ChatbotAskRequest(BaseModel):
     query: str = Field(..., min_length=1, max_length=1000)
     language: str = Field(default="en", pattern="^(en|kn|hi|ta|te|ml)$")
-    current_source: str = "L"
+    current_source: Optional[str] = None
     algo: str = "dijkstra"
     weight_mode: str = "distance"
     congestion: float = 0.0

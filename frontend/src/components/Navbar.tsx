@@ -11,7 +11,7 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ onOpenPhonePreview, showPhoneToggle = false }) => {
-  const { user, logout, language, setLanguage } = useAuth();
+  const { user, logout, language, isEnglishLocked, setLanguage } = useAuth();
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
 
@@ -77,21 +77,23 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenPhonePreview, showPhoneTog
               Phone View
             </button>
           )}
-          <div className="flex items-center gap-1.5 bg-white/10 border border-white/15 rounded-lg px-2 py-1">
-            <Globe className="w-3.5 h-3.5 text-amber-300" />
-            <select
-              aria-label="Interface Language"
-              value={language}
-              onChange={(e) => setLanguage(e.target.value as LanguageCode)}
-              className="bg-transparent text-xs font-semibold text-white outline-none cursor-pointer"
-            >
-              {LANGUAGES.map((l) => (
-                <option key={l.code} value={l.code} className="text-slate-900">
-                  {l.native} ({l.name})
-                </option>
-              ))}
-            </select>
-          </div>
+          {!isEnglishLocked && (
+            <div className="flex items-center gap-1.5 bg-white/10 border border-white/15 rounded-lg px-2 py-1">
+              <Globe className="w-3.5 h-3.5 text-amber-300" />
+              <select
+                aria-label="Interface Language"
+                value={language}
+                onChange={(e) => setLanguage(e.target.value as LanguageCode)}
+                className="bg-transparent text-xs font-semibold text-white outline-none cursor-pointer"
+              >
+                {LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code} className="text-slate-900">
+                    {l.native} ({l.name})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {user ? (
             <div className="flex items-center gap-2">
@@ -138,23 +140,25 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenPhonePreview, showPhoneTog
       {/* Mobile Drawer */}
       {open && (
         <div className="lg:hidden border-t border-white/10 bg-[#0c1f3f] px-4 py-3 space-y-2">
-          <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
-            <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-              <Globe className="w-4 h-4 text-amber-300" /> Language
-            </span>
-            <select
-              aria-label="Mobile Interface Language"
-              value={language}
-              onChange={(e) => setLanguage(e.target.value as LanguageCode)}
-              className="bg-white/10 border border-white/20 rounded-md px-2 py-1.5 text-xs font-semibold text-white"
-            >
-              {LANGUAGES.map((l) => (
-                <option key={l.code} value={l.code} className="text-slate-900">
-                  {l.native} ({l.name})
-                </option>
-              ))}
-            </select>
-          </div>
+          {!isEnglishLocked && (
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+              <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                <Globe className="w-4 h-4 text-amber-300" /> Language
+              </span>
+              <select
+                aria-label="Mobile Interface Language"
+                value={language}
+                onChange={(e) => setLanguage(e.target.value as LanguageCode)}
+                className="bg-white/10 border border-white/20 rounded-md px-2 py-1.5 text-xs font-semibold text-white"
+              >
+                {LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code} className="text-slate-900">
+                    {l.native} ({l.name})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-1.5">
             {publicLinks.map((lnk) => (
               <NavLink

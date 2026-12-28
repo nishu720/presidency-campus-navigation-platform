@@ -22,6 +22,7 @@ interface ChatMsg {
 
 interface ChatbotPanelProps {
   language: LanguageCode;
+  englishOnly?: boolean;
   onLanguageChange: (lang: LanguageCode) => void;
   currentSource: string;
   algo: AlgoType;
@@ -91,6 +92,7 @@ const LOCALIZED_CHIPS: Record<LanguageCode, { label: string; q: string }[]> = {
 
 export const ChatbotPanel: React.FC<ChatbotPanelProps> = ({
   language,
+  englishOnly = false,
   onLanguageChange,
   currentSource,
   algo,
@@ -106,7 +108,8 @@ export const ChatbotPanel: React.FC<ChatbotPanelProps> = ({
   onBusyChange,
   externalQuery,
 }) => {
-  const ui = UI_TEXT[language];
+  const activeLang: LanguageCode = englishOnly ? "en" : language;
+  const ui = UI_TEXT[activeLang];
   const [messages, setMessages] = useState<ChatMsg[]>([
     { id: 1, sender: "bot", text: ui.welcomeGreeting, speechText: ui.welcomeGreeting },
   ]);
@@ -121,7 +124,7 @@ export const ChatbotPanel: React.FC<ChatbotPanelProps> = ({
       }
       return prev;
     });
-  }, [language]);
+  }, [activeLang]);
 
   useEffect(() => {
     onBusyChange?.(busy);
@@ -143,7 +146,7 @@ export const ChatbotPanel: React.FC<ChatbotPanelProps> = ({
     try {
       const res: ChatbotResponse = await api.askChatbot({
         query: q,
-        language,
+        language: activeLang,
         current_source: currentSource,
         algo,
         weight_mode: weightMode,
@@ -157,7 +160,7 @@ export const ChatbotPanel: React.FC<ChatbotPanelProps> = ({
           ? { source_id: res.action.source_id, destination_id: res.action.destination_id }
           : null;
 
-      const replyLang = res.language || language;
+      const replyLang = englishOnly ? "en" : (res.language || activeLang);
       setMessages((prev) => [
         ...prev,
         { id: uid + 1, sender: "bot", text: res.reply, speechText: res.speech_text, navAction: navAct },
@@ -190,7 +193,7 @@ export const ChatbotPanel: React.FC<ChatbotPanelProps> = ({
     }
   }, [externalQuery?.ts]);
 
-  const quickChips = LOCALIZED_CHIPS[language] || LOCALIZED_CHIPS.en;
+  const quickChips = LOCALIZED_CHIPS[activeLang] || LOCALIZED_CHIPS.en;
 
   return (
     <div className="bg-white border border-slate-200 rounded-xl shadow-sm flex flex-col h-[460px] overflow-hidden">
@@ -199,21 +202,25 @@ export const ChatbotPanel: React.FC<ChatbotPanelProps> = ({
           <Bot className="w-5 h-5 text-amber-400 shrink-0" />
           <div className="truncate">
             <div className="text-xs font-extrabold truncate">{ui.campusChatbot}</div>
-            <div className="text-[10px] text-slate-300">RAG Grounded · 6 Languages</div>
+            <div className="text-[10px] text-slate-300">
+              {englishOnly ? "RAG Grounded · English Only" : "RAG Grounded · 6 Languages"}
+            </div>
           </div>
         </div>
-        <select
-          aria-label="Chatbot Language"
-          value={language}
-          onChange={(e) => onLanguageChange(e.target.value as LanguageCode)}
-          className="bg-white/15 border border-white/20 rounded-md px-2 py-1 text-[11px] font-bold text-white"
-        >
-          {LANGUAGES.map((l) => (
-            <option key={l.code} value={l.code} className="text-slate-900">
-              {l.native}
-            </option>
-          ))}
-        </select>
+        {!englishOnly && (
+          <select
+            aria-label="Chatbot Language"
+            value={activeLang}
+            onChange={(e) => onLanguageChange(e.target.value as LanguageCode)}
+            className="bg-white/15 border border-white/20 rounded-md px-2 py-1 text-[11px] font-bold text-white"
+          >
+            {LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code} className="text-slate-900">
+                {l.native}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       {/* Messages */}
@@ -233,7 +240,7 @@ export const ChatbotPanel: React.FC<ChatbotPanelProps> = ({
                   {m.speechText && (
                     <button
                       type="button"
-                      onClick={() => onSpeakReply(m.speechText!, language)}
+                      onClick={() => onSpeakReply(m.speechText!, activeLang)}
                       className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0c1f3f] hover:text-amber-600"
                     >
                       <Volume2 className="w-3.5 h-3.5" /> Hear Voice

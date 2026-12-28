@@ -211,10 +211,93 @@ def test_multilingual_chatbot_all_6_languages_and_unknown(client):
 
 
 def test_indoor_navigation(client):
-    r = client.post("/api/navigation/indoor", json={"building_id": "D", "from_id": "ENT", "to_id": "D-305", "mode": "auto"})
-    assert r.status_code == 200
-    d = r.json()
-    assert d["building"]["has_lift"] is True
-    assert d["route"]["dist_m"] > 0
-    assert d["comparison"]["stairs"] is not None
-    assert d["comparison"]["lift"] is not None
+    # Unauthenticated visitors must not enter classroom, block, or auditorium interiors
+    for bld, src_id, dst_id in [("D", "ENT", "D-305"), ("F", "F-003", "ENT"), ("AUD", "ENT", "AUD-001")]:
+        unauth = client.post("/api/navigation/indoor", json={"building_id": bld, "from_id": src_id, "to_id": dst_id, "mode": "auto"})
+        assert unauth.status_code == 401
+
+    # Authenticated Student, Faculty, and Admin retain full indoor navigation (including F-003 & L-103)
+    for uname, pwd, role in [("student", "Student@123", "student"), ("faculty", "Faculty@123", "faculty"), ("admin", "Admin@123", "admin")]:
+        auth = _login(client, uname, pwd, role)
+        hdr = {"Authorization": f"Bearer {auth['access_token']}"}
+        r = client.post("/api/navigation/indoor", headers=hdr, json={"building_id": "D", "from_id": "ENT", "to_id": "D-305", "mode": "auto"})
+        assert r.status_code == 200
+        d = r.json()
+        assert d["building"]["has_lift"] is True
+        assert d["route"]["dist_m"] > 0
+        assert d["comparison"]["stairs"] is not None
+        assert d["comparison"]["lift"] is not None
+
+        rf = client.post("/api/navigation/indoor", headers=hdr, json={"building_id": "F", "from_id": "F-003", "to_id": "ENT", "mode": "auto"})
+        assert rf.status_code == 200
+        fd = rf.json()
+        assert fd["building"]["id"] == "F"
+        f003 = next((rm for rm in fd["building"]["rooms"] if rm["id"] == "F-003"), None)
+        assert f003 is not None
+        assert f003["name"] == "Seminar Hall 2"
+        assert f003["floor"] == 0
+        assert f003["type"] == "hall"
+        assert fd["route"]["dist_m"] > 0
+        assert fd["route"]["from_id"] == "F-003"
+        assert fd["route"]["to_id"] == "ENT"
+
+        rl = client.post("/api/navigation/indoor", headers=hdr, json={"building_id": "L", "from_id": "L-103", "to_id": "ENT", "mode": "auto"})
+        assert rl.status_code == 200
+        ld = rl.json()
+        assert ld["building"]["id"] == "L"
+        assert ld["route"]["dist_m"] > 0
+
+
+def test_visitor_outdoor_chatbot_and_role_english_lock(client):
+    # Visitor asking for an indoor room must get an outdoor route to the building entrance, never open_indoor
+    for lang in ("en", "kn", "hi", "ta", "te", "ml"):
+        vis = client.post("/api/chatbot/ask", json={"query": "Take me to D-305", "language": lang, "current_source": "MG"})
+        assert vis.status_code == 200
+        vd = vis.json()
+        assert vd["was_answered"] is True
+        assert vd["language"] == lang
+        assert vd["translation_validation"]["valid"] is True
+        assert vd["action"] and vd["action"]["type"] == "navigate"
+        assert vd["action"]["destination_id"] == "D"
+        assert vd["navigation"] and vd["navigation"]["found"] is True
+
+    # Visitor without explicit current_source defaults to Main Gate (MG) & gets outdoor route to F Block
+    vis_f = client.post("/api/chatbot/ask", json={"query": "Take me to F-003", "language": "en"})
+    assert vis_f.status_code == 200
+    vfd = vis_f.json()
+    assert vfd["action"] and vfd["action"]["type"] == "navigate"
+    assert vfd["action"]["source_id"] == "MG"
+    assert vfd["action"]["destination_id"] == "F"
+
+    # Student and Faculty chatbot and route voices are forced English-only even if non-English is requested,
+    # and default authenticated live origin is F Block (Seminar Hall 2)
+    for uname, pwd, role in [("student", "Student@123", "student"), ("faculty", "Faculty@123", "faculty")]:
+        auth = _login(client, uname, pwd, role)
+        hdr = {"Authorization": f"Bearer {auth['access_token']}"}
+        bot_res = client.post("/api/chatbot/ask", headers=hdr, json={"query": "Where is the library?", "language": "kn", "current_source": "MG"})
+        assert bot_res.status_code == 200
+        bd = bot_res.json()
+        assert bd["language"] == "en"
+        assert bd["translation_validation"]["valid"] is True
+
+        room_res = client.post("/api/chatbot/ask", headers=hdr, json={"query": "Take me to D-305", "language": "hi", "current_source": "MG"})
+        assert room_res.status_code == 200
+        rd = room_res.json()
+        assert rd["language"] == "en"
+        assert rd["action"] and rd["action"]["type"] == "open_indoor"
+
+        live_res = client.post("/api/chatbot/ask", headers=hdr, json={"query": "How to reach Library?", "language": "en"})
+        assert live_res.status_code == 200
+        lvd = live_res.json()
+        assert lvd["action"] and lvd["action"]["source_id"] == "F"
+        assert lvd["action"]["destination_id"] == "LIB"
+
+        sh2_res = client.post("/api/chatbot/ask", headers=hdr, json={"query": "directions from Seminar Hall 2 to Library", "language": "en"})
+        assert sh2_res.status_code == 200
+        sd = sh2_res.json()
+        assert sd["action"] and sd["action"]["source_id"] == "F"
+        assert sd["action"]["destination_id"] == "LIB"
+
+        rt_res = client.post("/api/navigation/route", headers=hdr, json={"source_id": "MG", "destination_id": "D", "language": "kn"})
+        assert rt_res.status_code == 200
+        assert "meters" in rt_res.json()["routes"][0]["directions"][0]["speech_text"].lower() or "min" in rt_res.json()["routes"][0]["formatted_time"].lower()

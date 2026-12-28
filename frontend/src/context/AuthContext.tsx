@@ -6,6 +6,7 @@ interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
   language: LanguageCode;
+  isEnglishLocked: boolean;
   setLanguage: (lang: LanguageCode) => void;
   login: (identifier: string, password: string, expectedRole?: string) => Promise<AuthUser>;
   register: (payload: {
@@ -34,7 +35,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return "en";
   });
 
+  const isEnglishLocked = Boolean(user && (user.role === "student" || user.role === "faculty"));
+  const effectiveLanguage: LanguageCode = isEnglishLocked ? "en" : language;
+
   const setLanguage = (lang: LanguageCode) => {
+    if (isEnglishLocked) return;
     setLanguageState(lang);
     localStorage.setItem("pu_cc3d_lang", lang);
   };
@@ -90,7 +95,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, language, setLanguage, login, register, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, loading, language: effectiveLanguage, isEnglishLocked, setLanguage, login, register, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

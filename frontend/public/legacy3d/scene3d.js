@@ -39,6 +39,7 @@ class CampusScene3D {
     this._buildBuildings();
     this._buildBlockCores();
     this._buildGatesAndHRBlock();
+    this._buildMapBorder();
     this._buildFountainAndOAT();
     this._buildFacilitiesAndParking();
     this._buildTreesAndClouds();
@@ -977,6 +978,72 @@ class CampusScene3D {
       this.scene.add(pl);
     });
   }
+
+  /* ---------- MAP BORDER WALL: compound boundary wall around campus ground (open at main road exits) ---------- */
+  _buildMapBorder() {
+    const M = 8;
+    const x0 = M, x1 = CAMPUS_CONFIG.mapWidth - M, y0 = M, y1 = CAMPUS_CONFIG.mapHeight - M;
+    const runs = [
+      [[x0, 254], [x0, y0], [x1, y0], [x1, 180]],
+      [[x1, 216], [x1, y1], [x0, y1], [x0, 288]]
+    ];
+    const g = this.borderGroup = new THREE.Group();
+    g.name = 'mapBorder';
+    this.scene.add(g);
+    const H = 0.62, T = 0.16, pw = 1.7, ph = 1.55, every = 4.5;
+    const plastered = this._stdM(0xe4dccb, { roughness: 0.92 });
+    const plinthM = this._stdM(0x6b6359, { roughness: 0.95 });
+    const bandM = this._stdM(0xa02a2a, { roughness: 0.8 });
+    const copingM = this._stdM(0xb9b2a3, { roughness: 0.7 });
+    const pillarM = this._stdM(0xd9d0bd, { roughness: 0.9 });
+    const lampM = this._stdM(0xfff1c8, { roughness: 0.4, emissive: 0xffd98a, emissiveIntensity: 0.15 });
+    this.nightMats.push({ m: lampM, k: 2.4 });
+    const pillars = [];
+    runs.forEach(run => {
+      for (let i = 0; i < run.length - 1; i++) {
+        const A = this.to3D(run[i][0], run[i][1]), B = this.to3D(run[i + 1][0], run[i + 1][1]);
+        const len = A.distanceTo(B);
+        if (len < 0.05) continue;
+        const ang = -Math.atan2(B.z - A.z, B.x - A.x);
+        const cx = (A.x + B.x) / 2, cz = (A.z + B.z) / 2;
+        const add = (geo, mat, y, cast = true) => {
+          const m = new THREE.Mesh(geo, mat);
+          m.position.set(cx, y, cz); m.rotation.y = ang;
+          m.castShadow = cast; m.receiveShadow = true;
+          g.add(m);
+        };
+        const pl = 0.07 * ph;
+        add(new THREE.BoxGeometry(len, pl, T + 0.035), plinthM, pl / 2);
+        add(new THREE.BoxGeometry(len, H, T), plastered, pl + H / 2);
+        add(new THREE.BoxGeometry(len, 0.045 * ph, T + 0.012), bandM, pl + H * 0.62, false);
+        add(new THREE.BoxGeometry(len, 0.035 * ph, T + 0.04), copingM, pl + H + 0.0175 * ph);
+        const n = Math.max(1, Math.round(len / every));
+        for (let k = 0; k <= n; k++) {
+          if (k === 0 && i > 0) continue;
+          const isEnd = (i === 0 && k === 0) || (i === run.length - 2 && k === n);
+          pillars.push({ x: A.x + (B.x - A.x) * (k / n), z: A.z + (B.z - A.z) * (k / n), ang, big: isEnd });
+        }
+      }
+    });
+    const N = pillars.length;
+    const pil = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), pillarM, N);
+    const cap = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), copingM, N);
+    const globe = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), lampM, N);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    pillars.forEach((p, i) => {
+      const k = p.big ? 1.5 : 1;
+      const w = 0.13 * pw * k, h = 0.56 * ph * (p.big ? 1.35 : 1);
+      q.setFromEuler(e.set(0, p.ang, 0));
+      m4.compose(v.set(p.x, h / 2, p.z), q, sc.set(w, h, w)); pil.setMatrixAt(i, m4);
+      m4.compose(v.set(p.x, h + 0.02, p.z), q, sc.set(w + 0.05, 0.04, w + 0.05)); cap.setMatrixAt(i, m4);
+      const r = 0.045 * pw * k;
+      m4.compose(v.set(p.x, h + 0.04 + r, p.z), q, sc.set(r, r, r)); globe.setMatrixAt(i, m4);
+    });
+    [pil, cap, globe].forEach(m => { m.castShadow = true; m.receiveShadow = true; m.instanceMatrix.needsUpdate = true; g.add(m); });
+    globe.castShadow = false;
+  }
+
+  setBorderVisible(on) { if (this.borderGroup) this.borderGroup.visible = on; }
 
   _buildFountainAndOAT() {
     const fp = this.to3D(352, 630), FS = 0.84;

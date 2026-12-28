@@ -90,6 +90,7 @@ PLACE_ALIASES: Dict[str, List[str]] = {
     "BBC": ["basketball", "basketball court", "ಬ್ಯಾಸ್ಕೆಟ್ಬಾಲ್", "ಬ್ಯಾಸ್ಕೆಟ್‌ಬಾಲ್", "बास्केटबॉल", "கூடைப்பந்து", "బాస్కెట్‌బాల్", "ബാസ്കറ്റ്ബോൾ"],
     "VBL": ["volleyball", "volleyball nets", "ವಾಲಿಬಾಲ್", "वॉलीबॉल", "கைப்பந்து", "వాలీబాల్", "വോളിബോൾ"],
     "CN": ["cricket", "cricket nets", "ಕ್ರಿಕೆಟ್", "क्रिकेट", "கிரிக்கெட்", "క్రికెట్", "ക്രിക്കറ്റ്"],
+    "F": ["f block", "seminar hall 2", "f-003", "f 003"],
 }
 
 # Block letter extraction across English & Indian scripts (D, E, F, H, J, K, L, N, P, Q, R, S, U)

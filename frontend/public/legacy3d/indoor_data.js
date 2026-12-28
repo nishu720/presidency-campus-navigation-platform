@@ -32,6 +32,7 @@ const floorShort = f => (f === 0 ? 'G' : String(f));
 
 // Friendly names for the ground-floor rooms of special blocks
 const GROUND_SPECIAL = {
+  F: ['Department Office', 'Faculty Room', 'Seminar Hall 2', 'Reading Room', 'Student Help Desk', 'Meeting Room', 'Lab Store', 'Notice Room'],
   ADM: ['Admission Enquiry Desk', 'Counselling Room', 'Document Verification', 'Cashier / Fee Desk', 'Director of Admissions', 'Waiting Lounge'],
   REG: ["Registrar's Cabin", 'Examination Section', 'Records Room', 'Certificates Counter', 'Deputy Registrar', 'Student Help Desk'],
   HR: ['HR Reception', 'HR Manager Cabin', 'Payroll Section', 'Recruitment Cell', 'Admin Office', 'Conference Room'],
@@ -47,8 +48,27 @@ const GENERIC_GROUND = ['Department Office', 'Faculty Room', 'Seminar Room', 'Re
 
 const pad2 = n => String(n).padStart(2, '0');
 
+/* ---- AUDITORIUM (hall only) ----
+   The Auditorium is shown as ONE hall: no floors, corridors, stairs or lift.
+   Modelled on the real hall: raked seating (red | mustard | centre steps | cream | red) stepping down to a wooden stage with
+   a big LED screen. Audience enters through the main doors at the top (back) of the hall, reached by broad outside steps.
+   z runs north (-) -> south (+): stage on the north wall, entrance on the south wall. Units: metres. */
+const HALL_CFG = {
+  id: 'AUD',
+  W: 30.8, D: 20, H: 9.4,                 // hall interior width (x), depth (z), height
+  rows: 14, rowPitch: 0.9, rowStep: 0.18, crossAisle: 1.6,
+  entryY: 3.2,                            // floor level of the top (entrance) row / doors above ground
+  stageDepth: 4.6, stageH: 1.4, stageW: 24,
+  seatPitch: 0.55, sideMargin: 0.9, aisle: 1.2, centreAisle: 2.2, innerW: 4.0,
+  blocks: ['red', 'gold', 'cream', 'red'],
+  screenW: 11, screenH: 5.5, screenBottomAboveStage: 1.9,
+  terraceD: 3.0, terraceW: 8, stepRun: 0.3, steps: 16,    // entrance terrace + broad steps down to the ground
+  walkSpeed: 1.3
+};
+
 class IndoorBuilding {
-  constructor(id, fpW, fpH, floors) {
+  constructor(id, fpW, fpH, floors, opts = {}) {
+    if (opts.hall) { this._initHall(id); return; }
     const C = INDOOR_CFG;
     this.id = id;
     this.floors = floors;
@@ -84,6 +104,89 @@ class IndoorBuilding {
     this.adj = {};
     this._buildRooms();
     this._buildGraph();
+  }
+
+  /* ---------- Auditorium: single hall, no floors ---------- */
+  hallLayout() {
+    const H = HALL_CFG;
+    const X0 = -H.W / 2, X1 = H.W / 2, zN = -H.D / 2, zB = H.D / 2;
+    const outerW = (H.W - 2 * H.sideMargin - 2 * H.aisle - H.centreAisle - 2 * H.innerW) / 2;
+    const widths = [outerW, H.innerW, H.innerW, outerW], gaps = [H.aisle, H.centreAisle, H.aisle, 0];
+    let x = X0 + H.sideMargin;
+    const blocks = widths.map((w, i) => {
+      const blk = { x0: x, x1: x + w, col: H.blocks[i], n: Math.floor(w / H.seatPitch) };
+      x += w + gaps[i];
+      return blk;
+    });
+    const perRow = blocks.reduce((a, c) => a + c.n, 0);
+    return { X0, X1, xc: 0, zN, zB, blocks, perRow, rows: H.rows, seatTotal: perRow * H.rows,
+             zFront: zN + 0.15 + H.stageDepth, zBack: zB - H.crossAisle };
+  }
+
+  _initHall(id) {
+    const H = HALL_CFG, L = this.hallLayout();
+    this.id = id; this.hall = true; this.theatre = false;
+    this.name = 'Auditorium';
+    this.floors = 1; this.hasLift = false; this.stair = null; this.lift = null;
+    this.n = 7; this.entranceSlot = 3; this.roomD = H.D / 2;
+    this.Lx = H.W; this.D = H.D;
+    this.x0 = L.X0; this.xe = L.X1; this.roomsStart = L.X0; this.roomsEnd = L.X1;
+    this.layout = L;
+    this.rooms = []; this.roomById = {}; this.nodes = {}; this.adj = {};
+    this.seatTotal = L.seatTotal;
+
+    const rowZ = i => L.zBack - (i + 0.5) * H.rowPitch;
+    const rowTop = i => H.entryY - (i + 1) * H.rowStep;
+    const terraceZ = L.zB + H.terraceD;
+    const entZ = terraceZ + (H.steps - 1) * H.stepRun + 1.2;
+    const def = [
+      { key: 'BACK', name: 'Back Rows · Main Entrance', pin: 'Back Rows', x: 0, z: L.zB - H.crossAisle / 2, y: H.entryY, from: 'TOP' },
+      { key: 'MID', name: 'Middle Rows', pin: 'Middle Rows', x: 0, z: rowZ(6), y: rowTop(6), from: 'BACK' },
+      { key: 'FRONT', name: 'Front Rows', pin: 'Front Rows', x: 0, z: rowZ(H.rows - 1), y: rowTop(H.rows - 1), from: 'MID' },
+      { key: 'STAGE', name: 'Stage · Big Screen', pin: 'Stage', x: 0, z: L.zFront - 1.6, y: H.stageH, from: 'FRONT' },
+      { key: 'EXITL', name: 'Stage-Left Exit Door', pin: 'Exit (L)', x: L.X0 + 1.1, z: L.zN + 0.15 + 3.6, y: H.stageH, from: 'STAGE' },
+      { key: 'EXITR', name: 'Stage-Right Exit Door', pin: 'Exit (R)', x: L.X1 - 1.1, z: L.zN + 0.15 + 3.6, y: H.stageH, from: 'STAGE' }
+    ];
+    this._addNode('ENT', 0, entZ, 0, 'entrance'); this.nodes.ENT.y = 0;
+    this._addNode('TOP', 0, terraceZ, 0, 'door'); this.nodes.TOP.y = H.entryY;
+    def.forEach(d => {
+      const id2 = `${id}-${d.key}`;
+      this._addRoom({
+        id: id2, floor: 0, slot: 1, side: 'N', k: 1, name: d.name, pin: d.pin, label: d.name,
+        type: 'theatre', isEntrance: false, noId: true, x: d.x,
+        rect: { x0: L.X0, x1: L.X1, z0: L.zN, z1: L.zB }, doorZ: L.zB, nodeZ: d.z, nodeY: d.y
+      });
+      this._addNode(`R:${id2}`, d.x, d.z, 0, 'room'); this.nodes[`R:${id2}`].y = d.y;
+    });
+    const link = (a, b) => {
+      const A = this.nodes[a], B = this.nodes[b];
+      const d = Math.hypot(A.x - B.x, A.z - B.z, (A.y || 0) - (B.y || 0));
+      this._edge(a, b, 'walk', d, d / H.walkSpeed);
+    };
+    link('ENT', 'TOP');
+    def.forEach(d => link(d.from === 'TOP' ? 'TOP' : `R:${id}-${d.from}`, `R:${id}-${d.key}`));
+  }
+
+  _hallDirections(route) {
+    const N = this.nodes, E = route.edges, steps = [];
+    const lab = nid => { const r = this.roomById[nid.replace(/^R:/, '')]; return r ? r.name : nid; };
+    if (route.from === 'ENT') steps.push({ icon: '🚪', kind: 'walk', text: 'Start at the <b>Main Entrance</b> of the Auditorium', edgeStart: 0 });
+    else if (this.roomById[route.from]) steps.push({ icon: 'A', kind: 'walk', text: `Start at <b>${this.roomById[route.from].name}</b>`, edgeStart: 0 });
+    E.forEach((e, i) => {
+      const a = N[e.from], b = N[e.to], d = Math.max(1, Math.round(e.dist));
+      let icon = '➡️', text;
+      if (e.from === 'ENT' && e.to === 'TOP') { icon = '🪜'; text = `Climb the broad entrance steps (~${d} m) up to the main doors`; }
+      else if (e.from === 'TOP') { icon = '🚪'; text = `Go through the double doors into the hall (~${d} m) – you are at the <b>top of the seating</b>`; }
+      else if (e.from.indexOf('EXIT') >= 0 || e.to.indexOf('EXIT') >= 0 || (e.from.indexOf('STAGE') >= 0 && e.to.indexOf('EXIT') >= 0)) { text = `Walk across the stage ~${d} m to <b>${lab(e.to)}</b>`; }
+      else if (e.to.indexOf('STAGE') >= 0) { icon = '🎤'; text = `Take the centre steps up onto the <b>Stage</b> (~${d} m), the big screen is right ahead`; }
+      else if ((a.y || 0) > (b.y || 0) + 0.05) { icon = '⬇️'; text = `Walk down the centre aisle ~${d} m to the <b>${lab(e.to)}</b>`; }
+      else if ((a.y || 0) < (b.y || 0) - 0.05) { icon = '⬆️'; text = `Walk up ~${d} m to <b>${lab(e.to)}</b>`; }
+      else text = `Walk ~${d} m to <b>${lab(e.to)}</b>`;
+      steps.push({ icon, kind: 'walk', text, edgeStart: i, edgeEnd: i });
+    });
+    const dst = this.roomById[route.to];
+    steps.push({ icon: '📍', kind: 'end', text: `You have arrived at <b>${dst ? dst.name : route.to}</b>`, edgeStart: E.length });
+    return steps;
   }
 
   /* ---------- rooms ---------- */
@@ -268,6 +371,7 @@ class IndoorBuilding {
 
   /* Human-readable turn-by-turn steps for an indoor route */
   directions(route) {
+    if (this.hall) return this._hallDirections(route);
     const steps = [];
     const N = this.nodes;
     const dst = this.roomById[route.to] || null;
@@ -389,7 +493,7 @@ const IndoorRegistry = {
     if (!this._cache[id]) {
       const b = BUILDINGS.find(x => x[0] === id);
       if (!b) return null;
-      this._cache[id] = new IndoorBuilding(b[0], b[3], b[4], b[5]);
+      this._cache[id] = new IndoorBuilding(b[0], b[3], b[4], b[5], id === HALL_CFG.id ? { hall: true } : {});
     }
     return this._cache[id];
   },

@@ -47,6 +47,7 @@ import { VoiceAssistantWidget } from "./VoiceAssistantWidget";
 interface NavigationWorkspaceProps {
   initialFrom?: string;
   initialTo?: string;
+  allowIndoor?: boolean;
   onAddFavorite?: (nodeId: string, name: string) => void;
   favoriteIds?: Set<string>;
   onRouteComputed?: () => void;
@@ -60,15 +61,19 @@ const ROUTE_BADGES = [
 ];
 
 export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
-  initialFrom = "L",
+  initialFrom = "F",
   initialTo = "AUD",
+  allowIndoor = true,
   onAddFavorite,
   favoriteIds,
   onRouteComputed,
   roleBanner,
 }) => {
-  const { language, setLanguage } = useAuth();
-  const ui = UI_TEXT[language];
+  const { user, language, isEnglishLocked, setLanguage } = useAuth();
+  const canUseIndoor = allowIndoor && Boolean(user);
+  const englishOnly = isEnglishLocked;
+  const activeLang: LanguageCode = englishOnly ? "en" : language;
+  const ui = UI_TEXT[activeLang];
 
   const [graphData, setGraphData] = useState<CampusGraphSnapshot | null>(null);
   const [loadingGraph, setLoadingGraph] = useState(true);
@@ -93,10 +98,12 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
   const [showGraphOverlay, setShowGraphOverlay] = useState(false);
   const [useOfficialGround, setUseOfficialGround] = useState(false);
 
-  // Live GPS & Simulation (defaults cleanly to verified L Block, First Floor database coordinates)
+  // Live GPS & Simulation (authenticated users default to verified F Block Seminar Hall 2; visitors stay strictly outdoors)
   const [liveMode, setLiveMode] = useState<"off" | "gps" | "sim">("off");
   const [livePos, setLivePos] = useState<LivePosition | null>(null);
-  const [liveStatus, setLiveStatus] = useState("You are here – L Block, First Floor");
+  const [liveStatus, setLiveStatus] = useState(
+    canUseIndoor ? "You are here – F Block, Seminar Hall 2" : "Outdoor Navigation · Main Gate"
+  );
   const [srcIndoorExit, setSrcIndoorExit] = useState<any | null>(null);
   const [dstIndoorInfo, setDstIndoorInfo] = useState<any | null>(null);
   const [dstRoomId, setDstRoomId] = useState<string>("");
@@ -115,7 +122,7 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [mobileOverlay, setMobileOverlay] = useState<"none" | "chat" | "voice">("none");
   const [speakerEnabled, setSpeakerEnabled] = useState(true);
-  const [lastSpoken, setLastSpoken] = useState<{ text: string; lang: LanguageCode }>({ text: "", lang: language });
+  const [lastSpoken, setLastSpoken] = useState<{ text: string; lang: LanguageCode }>({ text: "", lang: activeLang });
   const [botProcessing, setBotProcessing] = useState(false);
   const [externalBotQuery, setExternalBotQuery] = useState<{ text: string; ts: number } | null>(null);
 
@@ -153,48 +160,52 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
     return m;
   }, [graphData]);
 
-  // Default live location anchor strictly derived from Building "L" First Floor database coordinates
+  // Default live location anchor strictly derived from Building "F" Seminar Hall 2 (F-003) database coordinates
   const liveDefaultBuilding = useMemo(
-    () => (graphData?.buildings || []).find((b) => b.id === "L") || null,
+    () => (graphData?.buildings || []).find((b) => b.id === "F") || null,
     [graphData]
   );
-  const liveDefaultNode = useMemo(() => nodeMap["L"] || null, [nodeMap]);
+  const liveDefaultNode = useMemo(() => nodeMap["F"] || null, [nodeMap]);
 
   const effectiveLivePos: LivePosition | null = useMemo(() => {
     if (liveMode !== "off" && livePos) return livePos;
-    if (liveDefaultBuilding && liveDefaultBuilding.floors >= 2) {
+    if (!canUseIndoor) return null;
+    if (liveDefaultBuilding) {
       return {
         x_px: liveDefaultBuilding.x_px + liveDefaultBuilding.width_px / 2,
         y_px: liveDefaultBuilding.y_px + liveDefaultBuilding.height_px / 2,
         buildingId: liveDefaultBuilding.id,
-        floor: 1,
-        indoorRoomId: "L-103",
-        indoorNodeId: "C1_1",
+        floor: 0,
+        indoorRoomId: "F-003",
+        indoorNodeId: "C0_1",
         locationType: "indoor",
-        label: "You are here – L Block, First Floor",
+        label: "You are here – F Block, Seminar Hall 2",
       };
     }
     return null;
-  }, [liveMode, livePos, liveDefaultBuilding]);
+  }, [liveMode, livePos, liveDefaultBuilding, canUseIndoor]);
 
   const activeLiveLabel =
     liveMode === "gps"
       ? "Live GPS"
       : liveMode === "sim"
       ? "Walk Sim"
-      : effectiveLivePos?.label || "L Block, First Floor config required";
+      : canUseIndoor
+      ? effectiveLivePos?.label || "F Block, Seminar Hall 2 config required"
+      : "Outdoor Navigation · Main Gate";
 
   const buildingIds = useMemo(() => new Set(graphData?.buildings.map((b) => b.id) || []), [graphData]);
 
-  // Fetch verified indoor leg when starting inside L Block First Floor (fromId === "L")
+  // Fetch verified indoor exit leg ONLY for authenticated non-visitor roles (F Block Sem Hall 2 or L Block 1st Floor)
   useEffect(() => {
-    if (!graphData || fromId !== "L" || !buildingIds.has("L")) {
+    if (!canUseIndoor || !graphData || (fromId !== "F" && fromId !== "L") || !buildingIds.has(fromId)) {
       setSrcIndoorExit(null);
       return;
     }
     let active = true;
+    const srcRoom = fromId === "F" ? "F-003" : "L-103";
     api
-      .computeIndoorRoute({ building_id: "L", from_id: "L-103", to_id: "ENT", mode: "auto" })
+      .computeIndoorRoute({ building_id: fromId, from_id: srcRoom, to_id: "ENT", mode: "auto" })
       .then((res) => {
         if (active) setSrcIndoorExit(res);
       })
@@ -204,16 +215,16 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
     return () => {
       active = false;
     };
-  }, [graphData, fromId, buildingIds]);
+  }, [graphData, fromId, buildingIds, canUseIndoor]);
 
   // Reset optional destination floor/room whenever destination building changes
   useEffect(() => {
     setDstRoomId("");
   }, [toId]);
 
-  // Fetch destination building rooms & indoor leg when destination is a building
+  // Fetch destination building rooms & indoor leg ONLY for authenticated non-visitor roles
   useEffect(() => {
-    if (!graphData || !buildingIds.has(toId)) {
+    if (!canUseIndoor || !graphData || !buildingIds.has(toId)) {
       setDstIndoorInfo(null);
       return;
     }
@@ -230,7 +241,7 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
     return () => {
       active = false;
     };
-  }, [graphData, toId, dstRoomId, buildingIds]);
+  }, [graphData, toId, dstRoomId, buildingIds, canUseIndoor]);
 
   const groupedLocations = useMemo(() => {
     const named = (graphData?.nodes || []).filter((n) => n.name && !n.is_restricted);
@@ -258,7 +269,7 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
     return groups;
   }, [graphData, searchFilter]);
 
-  const runNavigation = async (src = fromId, dst = toId, lang = language, record = true) => {
+  const runNavigation = async (src = fromId, dst = toId, lang = activeLang, record = true) => {
     if (!graphData || !src || !dst || src === dst) return;
     setRoutingBusy(true);
     try {
@@ -270,7 +281,7 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
         congestion,
         weather,
         time_slot: timeSlot,
-        language: lang,
+        language: englishOnly ? "en" : lang,
         record_history: record,
       });
       setRouteResp(resp);
@@ -294,9 +305,9 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
 
   useEffect(() => {
     if (graphData && fromId && toId && fromId !== toId) {
-      runNavigation(fromId, toId, language, false);
+      runNavigation(fromId, toId, activeLang, false);
     }
-  }, [graphData, fromId, toId, algo, weightMode, congestion, weather, timeSlot, language]);
+  }, [graphData, fromId, toId, algo, weightMode, congestion, weather, timeSlot, activeLang]);
 
   const stopTracking = () => {
     if (gpsWatchRef.current !== null && navigator.geolocation) {
@@ -306,7 +317,7 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
     cancelAnimationFrame(simRafRef.current);
     setLiveMode("off");
     setLivePos(null);
-    setLiveStatus("You are here – L Block, First Floor");
+    setLiveStatus(canUseIndoor ? "You are here – F Block, Seminar Hall 2" : "Outdoor Navigation · Main Gate");
   };
 
   const startGPS = () => {
@@ -324,24 +335,26 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
         const v = (b.latN - pos.coords.latitude) / (b.latN - b.latS);
         let px: number, py: number, msg: string;
         if (u < -0.2 || u > 1.2 || v < -0.2 || v > 1.2) {
-          if (liveDefaultBuilding && liveDefaultBuilding.floors >= 2) {
+          if (canUseIndoor && liveDefaultBuilding) {
             px = liveDefaultBuilding.x_px + liveDefaultBuilding.width_px / 2;
             py = liveDefaultBuilding.y_px + liveDefaultBuilding.height_px / 2;
             setLivePos({
               x_px: px,
               y_px: py,
-              buildingId: "L",
-              floor: 1,
-              indoorRoomId: "L-103",
+              buildingId: "F",
+              floor: 0,
+              indoorRoomId: "F-003",
               locationType: "indoor",
-              label: "You are here – L Block, First Floor",
+              label: "You are here – F Block, Seminar Hall 2",
             });
-            setLiveStatus(`Off-campus GPS (±${Math.round(pos.coords.accuracy)}m) → L Block, First Floor`);
+            setLiveStatus(`Off-campus GPS (±${Math.round(pos.coords.accuracy)}m) → F Block, Seminar Hall 2`);
           } else {
-            px = liveDefaultNode ? liveDefaultNode.x_px : 188;
-            py = liveDefaultNode ? liveDefaultNode.y_px : 848;
-            setLivePos({ x_px: px, y_px: py, locationType: "outdoor", label: liveDefaultNode?.name || "L Block" });
-            setLiveStatus(`Off-campus GPS (±${Math.round(pos.coords.accuracy)}m) → ${liveDefaultNode?.name || "L Block"}`);
+            const outdoorNode = canUseIndoor ? liveDefaultNode : nodeMap["MG"];
+            px = outdoorNode ? outdoorNode.x_px : 414;
+            py = outdoorNode ? outdoorNode.y_px : 244;
+            const lbl = outdoorNode?.name || "Main Gate";
+            setLivePos({ x_px: px, y_px: py, locationType: "outdoor", label: lbl });
+            setLiveStatus(`Off-campus GPS (±${Math.round(pos.coords.accuracy)}m) → ${lbl}`);
           }
           return;
         }
@@ -423,8 +436,8 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
 
   // Reset buffered speech whenever language changes so old language audio cannot replay
   useEffect(() => {
-    setLastSpoken({ text: "", lang: language });
-  }, [language]);
+    setLastSpoken({ text: "", lang: activeLang });
+  }, [activeLang]);
 
   const speakCurrentDirections = () => {
     if (!activeRoute) return;
@@ -432,7 +445,7 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
     const stepSpeech = activeRoute.directions
       .map((d, i) => `${i + 1}. ${d.speech_text || d.localized_text}`)
       .join(". ");
-    setLastSpoken({ text: `${summary} ${stepSpeech}`, lang: language });
+    setLastSpoken({ text: `${summary} ${stepSpeech}`, lang: activeLang });
   };
 
   if (loadingGraph) {
@@ -471,7 +484,11 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
         </h2>
         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-sky-800 text-[10px] font-bold shrink-0">
           <span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse" />
-          {effectiveLivePos ? "Live: L Block, 1st Fl" : "L Block Floor Data Missing"}
+          {!canUseIndoor
+            ? "Outdoor Only"
+            : effectiveLivePos
+            ? "Live: F Block · Sem Hall 2"
+            : "F Block Data Missing"}
         </span>
       </div>
 
@@ -503,39 +520,54 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
         <div>
           <div className="flex items-center justify-between gap-2 mb-1">
             <span className="font-bold text-slate-700">{ui.fromLabel}</span>
-            {fromId === "L" ? (
-              <button
-                type="button"
-                onClick={() => setIndoorState({ open: true, bid: "L", fromRoomId: "L-103", roomId: "ENT", mode: "auto" })}
-                className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2 py-0.5 rounded-full transition"
-                title="View your starting location inside L Block, First Floor in 3D"
-              >
-                <LocateFixed className="w-3 h-3" /> Indoor: 1st Floor (L-103)
-              </button>
-            ) : (
-              liveDefaultNode && (
+            {canUseIndoor && (
+              fromId === "F" ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    if (toId === "L") setToId(fromId);
-                    setFromId("L");
-                  }}
-                  className="inline-flex items-center gap-1 text-[10px] font-bold text-[#0c1f3f] hover:text-sky-700 underline underline-offset-2"
+                  onClick={() => setIndoorState({ open: true, bid: "F", fromRoomId: "F-003", roomId: "ENT", mode: "auto" })}
+                  className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2 py-0.5 rounded-full transition"
+                  title="View your starting location inside F Block, Seminar Hall 2 (F-003) in 3D"
                 >
-                  Use L Block (1st Fl)
+                  <LocateFixed className="w-3 h-3" /> Indoor: Sem Hall 2 (F-003)
                 </button>
+              ) : fromId === "L" ? (
+                <button
+                  type="button"
+                  onClick={() => setIndoorState({ open: true, bid: "L", fromRoomId: "L-103", roomId: "ENT", mode: "auto" })}
+                  className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2 py-0.5 rounded-full transition"
+                  title="View your starting location inside L Block, First Floor in 3D"
+                >
+                  <LocateFixed className="w-3 h-3" /> Indoor: 1st Floor (L-103)
+                </button>
+              ) : (
+                liveDefaultNode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (toId === "F") setToId(fromId);
+                      setFromId("F");
+                    }}
+                    className="inline-flex items-center gap-1 text-[10px] font-bold text-[#0c1f3f] hover:text-sky-700 underline underline-offset-2"
+                  >
+                    Use F Block (Sem Hall 2)
+                  </button>
+                )
               )
             )}
           </div>
-          {!liveDefaultBuilding || liveDefaultBuilding.floors < 2 ? (
+          {canUseIndoor && !liveDefaultBuilding ? (
             <div className="mb-1.5 p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
-              First-floor building metadata for <b>L Block</b> is unavailable in the database. Configure L Block footprint &amp; floor count (&ge; 2) to anchor indoor floor positioning.
+              Building metadata for <b>F Block</b> is unavailable in the database. Configure F Block footprint to anchor Seminar Hall 2 live positioning.
             </div>
           ) : (
             <div className="mb-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-slate-500">
               <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
-                {fromId === "L"
-                  ? "Start Type: Indoor Floor → Building Entrance → Campus Path"
+                {!canUseIndoor
+                  ? `Start Type: Outdoor Campus (${nodeMap[fromId]?.category.replace("_", " ") || "entrance"})`
+                  : fromId === "F"
+                  ? "Start Type: Seminar Hall 2 (F-003) → Building Entrance → Campus Path"
+                  : fromId === "L"
+                  ? "Start Type: Indoor Floor (L-103) → Building Entrance → Campus Path"
                   : buildingIds.has(fromId)
                   ? "Start Type: Building Entrance (Ground Floor)"
                   : `Start Type: Outdoor Campus (${nodeMap[fromId]?.category.replace("_", " ") || "location"})`}
@@ -626,7 +658,7 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
           type="button"
           disabled={routingBusy || fromId === toId}
           onClick={() => {
-            runNavigation(fromId, toId, language, true);
+            runNavigation(fromId, toId, activeLang, true);
             setSheetExpanded(true);
           }}
           className="w-full h-10 rounded-xl bg-[#0c1f3f] hover:bg-[#16325c] text-white font-extrabold text-xs shadow-sm flex items-center justify-center gap-2 transition disabled:opacity-50"
@@ -833,38 +865,54 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
               </div>
             </div>
 
-            {/* Leg 1 Indoor Exit (L Block First Floor -> Ground Entrance) */}
-            {fromId === "L" && srcIndoorExit?.route && (
+            {/* Leg 1 Indoor Exit (Authenticated Roles Only: F Block Sem Hall 2 or L Block 1st Floor) */}
+            {canUseIndoor && (fromId === "F" || fromId === "L") && srcIndoorExit?.route && (
               <div className="p-3 rounded-xl bg-sky-50/80 border border-sky-200 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-extrabold text-sky-900 flex items-center gap-1.5">
                     <span className="px-1.5 py-0.5 rounded bg-sky-600 text-white text-[9px] uppercase">Leg 1 · Indoor</span>
-                    L Block, First Floor (L-103) → Ground Entrance
+                    {fromId === "F"
+                      ? "F Block, Seminar Hall 2 (F-003) → Ground Entrance"
+                      : "L Block, First Floor (L-103) → Ground Entrance"}
                   </span>
                   <button
                     type="button"
                     onClick={() =>
-                      setIndoorState({ open: true, bid: "L", fromRoomId: "L-103", roomId: "ENT", mode: "auto" })
+                      setIndoorState({
+                        open: true,
+                        bid: fromId,
+                        fromRoomId: fromId === "F" ? "F-003" : "L-103",
+                        roomId: "ENT",
+                        mode: "auto",
+                      })
                     }
                     className="shrink-0 px-2 py-1 rounded-md bg-sky-700 hover:bg-sky-800 text-white text-[10px] font-bold transition"
                   >
-                    1st Floor 3D
+                    {fromId === "F" ? "Sem Hall 2 3D" : "1st Floor 3D"}
                   </button>
                 </div>
                 <p className="text-[11px] text-slate-700">
-                  Walk along <b>First Floor</b> corridor &amp; take <b>{srcIndoorExit.route.mode === "lift" ? "Lift" : "Stairs"}</b> down to <b>Main Entrance</b> (~{Math.round(srcIndoorExit.route.dist_m)} m · {Math.round(srcIndoorExit.route.time_sec)} s), then follow Leg 2 outdoors.
+                  {fromId === "F" ? (
+                    <>
+                      Walk from <b>Seminar Hall 2 (Ground Floor)</b> along the corridor to <b>F Block Main Entrance</b> (~{Math.round(srcIndoorExit.route.dist_m)} m · {Math.round(srcIndoorExit.route.time_sec)} s), then follow Leg 2 outdoors.
+                    </>
+                  ) : (
+                    <>
+                      Walk along <b>First Floor</b> corridor &amp; take <b>{srcIndoorExit.route.mode === "lift" ? "Lift" : "Stairs"}</b> down to <b>Main Entrance</b> (~{Math.round(srcIndoorExit.route.dist_m)} m · {Math.round(srcIndoorExit.route.time_sec)} s), then follow Leg 2 outdoors.
+                    </>
+                  )}
                 </p>
               </div>
             )}
 
-            {buildingIds.has(toId) && (
+            {canUseIndoor && buildingIds.has(toId) && (
               <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="text-xs">
                     <div className="font-extrabold text-[#0c1f3f] flex items-center gap-1.5">
                       <Building2 className="w-4 h-4 text-blue-700" />
                       <span>
-                        {fromId === "L" ? "Leg 3 · " : ""}Inside {nodeMap[toId]?.name}
+                        {(fromId === "F" || fromId === "L") ? "Leg 3 · " : ""}Inside {nodeMap[toId]?.name}
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-600">
@@ -965,21 +1013,28 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
       <div className="lg:hidden relative flex flex-col w-full h-[calc(100dvh-4rem)] overflow-hidden bg-slate-100 select-none">
         {/* Clean Non-Overlapping Mobile Mode & Language Bar */}
         <div className="shrink-0 bg-white border-b border-slate-200 px-2.5 py-2 flex items-center justify-between gap-2 z-20">
-          <div className="inline-flex items-center gap-1.5 bg-slate-100 border border-slate-200 rounded-lg px-2 py-1 text-[11px]">
-            <Globe2 className="w-3.5 h-3.5 text-[#0c1f3f] shrink-0" />
-            <select
-              aria-label="Mobile Navigation Language"
-              value={language}
-              onChange={(e) => setLanguage(e.target.value as LanguageCode)}
-              className="bg-transparent font-bold text-[#0c1f3f] outline-none"
-            >
-              {LANGUAGES.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.native}
-                </option>
-              ))}
-            </select>
-          </div>
+          {!englishOnly ? (
+            <div className="inline-flex items-center gap-1.5 bg-slate-100 border border-slate-200 rounded-lg px-2 py-1 text-[11px]">
+              <Globe2 className="w-3.5 h-3.5 text-[#0c1f3f] shrink-0" />
+              <select
+                aria-label="Mobile Navigation Language"
+                value={activeLang}
+                onChange={(e) => setLanguage(e.target.value as LanguageCode)}
+                className="bg-transparent font-bold text-[#0c1f3f] outline-none"
+              >
+                {LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.native}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <div className="inline-flex items-center gap-1.5 bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1 text-[11px] font-bold text-[#0c1f3f]">
+              <Globe2 className="w-3.5 h-3.5 text-[#0c1f3f] shrink-0" />
+              <span>English</span>
+            </div>
+          )}
 
           <div className="inline-flex items-center gap-1 bg-slate-100 border border-slate-200 rounded-lg p-0.5 text-[11px]">
             <button
@@ -1164,7 +1219,8 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
                 </button>
               </div>
               <ChatbotPanel
-                language={language}
+                language={activeLang}
+                englishOnly={englishOnly}
                 onLanguageChange={setLanguage}
                 currentSource={fromId}
                 algo={algo}
@@ -1179,7 +1235,7 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
                     setRouteResp(nav);
                     setActiveRouteIdx(0);
                   } else {
-                    runNavigation(src, dst, language, true);
+                    runNavigation(src, dst, activeLang, true);
                   }
                   setMobileOverlay("none");
                   setSheetExpanded(true);
@@ -1193,10 +1249,11 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
                   startSimWalk();
                 }}
                 onOpenIndoor={(bid, rid, md) => {
+                  if (!canUseIndoor) return;
                   setMobileOverlay("none");
                   setIndoorState({ open: true, bid, roomId: rid, mode: md || "auto" });
                 }}
-                onSpeakReply={(txt, msgLang) => setLastSpoken({ text: txt, lang: msgLang })}
+                onSpeakReply={(txt, msgLang) => setLastSpoken({ text: txt, lang: englishOnly ? "en" : msgLang })}
                 onBusyChange={setBotProcessing}
                 externalQuery={externalBotQuery}
               />
@@ -1219,7 +1276,8 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
                 </button>
               </div>
               <VoiceAssistantWidget
-                language={language}
+                language={activeLang}
+                englishOnly={englishOnly}
                 onLanguageChange={setLanguage}
                 onTranscript={(txt) => {
                   setExternalBotQuery({ text: txt, ts: Date.now() });
@@ -1266,21 +1324,23 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
 
           {/* Language, 3D Campus / 2D Map, and 360° Tour */}
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="h-9 inline-flex items-center gap-1.5 bg-slate-50 px-3 rounded-xl border border-slate-200">
-              <Globe2 className="w-3.5 h-3.5 text-[#0c1f3f] shrink-0" />
-              <select
-                aria-label="Navigation Language"
-                value={language}
-                onChange={(e) => setLanguage(e.target.value as LanguageCode)}
-                className="bg-transparent text-xs font-bold text-[#0c1f3f] outline-none cursor-pointer"
-              >
-                {LANGUAGES.map((l) => (
-                  <option key={l.code} value={l.code}>
-                    {l.native} ({l.name})
-                  </option>
-                ))}
-              </select>
-            </div>
+            {!englishOnly && (
+              <div className="h-9 inline-flex items-center gap-1.5 bg-slate-50 px-3 rounded-xl border border-slate-200">
+                <Globe2 className="w-3.5 h-3.5 text-[#0c1f3f] shrink-0" />
+                <select
+                  aria-label="Navigation Language"
+                  value={activeLang}
+                  onChange={(e) => setLanguage(e.target.value as LanguageCode)}
+                  className="bg-transparent text-xs font-bold text-[#0c1f3f] outline-none cursor-pointer"
+                >
+                  {LANGUAGES.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.native} ({l.name})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div className="h-9 inline-flex items-center rounded-xl bg-slate-100 p-1 border border-slate-200 gap-0.5">
               <button
@@ -1429,7 +1489,8 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
               </div>
             )}
             <VoiceAssistantWidget
-              language={language}
+              language={activeLang}
+              englishOnly={englishOnly}
               onLanguageChange={setLanguage}
               onTranscript={(txt) => setExternalBotQuery({ text: txt, ts: Date.now() })}
               lastSpokenText={lastSpoken.text}
@@ -1439,7 +1500,8 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
               onToggleSpeaker={() => setSpeakerEnabled((s) => !s)}
             />
             <ChatbotPanel
-              language={language}
+              language={activeLang}
+              englishOnly={englishOnly}
               onLanguageChange={setLanguage}
               currentSource={fromId}
               algo={algo}
@@ -1454,15 +1516,16 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
                   setRouteResp(nav);
                   setActiveRouteIdx(0);
                 } else {
-                  runNavigation(src, dst, language, true);
+                  runNavigation(src, dst, activeLang, true);
                 }
               }}
               onOpenTour={() => setTourOpen(true)}
               onSimulateWalk={() => startSimWalk()}
-              onOpenIndoor={(bid, rid, md) =>
-                setIndoorState({ open: true, bid, roomId: rid, mode: md || "auto" })
-              }
-              onSpeakReply={(txt, msgLang) => setLastSpoken({ text: txt, lang: msgLang })}
+              onOpenIndoor={(bid, rid, md) => {
+                if (!canUseIndoor) return;
+                setIndoorState({ open: true, bid, roomId: rid, mode: md || "auto" });
+              }}
+              onSpeakReply={(txt, msgLang) => setLastSpoken({ text: txt, lang: englishOnly ? "en" : msgLang })}
               onBusyChange={setBotProcessing}
               externalQuery={externalBotQuery}
             />
@@ -1470,16 +1533,18 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
         </div>
       </div>
 
-      {/* Indoor 3D Building Modal */}
-      <Indoor3DModal
-        open={indoorState.open}
-        buildingId={indoorState.bid}
-        initialFromId={indoorState.fromRoomId}
-        initialRoomId={indoorState.roomId}
-        initialMode={indoorState.mode}
-        buildings={graphData.buildings}
-        onClose={() => setIndoorState((s) => ({ ...s, open: false }))}
-      />
+      {/* Indoor 3D Building Modal (Authenticated Roles Only) */}
+      {canUseIndoor && (
+        <Indoor3DModal
+          open={indoorState.open}
+          buildingId={indoorState.bid}
+          initialFromId={indoorState.fromRoomId}
+          initialRoomId={indoorState.roomId}
+          initialMode={indoorState.mode}
+          buildings={graphData.buildings}
+          onClose={() => setIndoorState((s) => ({ ...s, open: false }))}
+        />
+      )}
 
       {/* 360° Campus Tour Modal */}
       {tourOpen && (
