@@ -309,6 +309,22 @@ def test_security_headers_and_api_404_guard(client):
     assert headers.get("x-content-type-options") == "nosniff"
     assert headers.get("x-frame-options") == "SAMEORIGIN"
     assert headers.get("referrer-policy") == "strict-origin-when-cross-origin"
+    assert headers.get("cache-control") == "no-store"
+
+    # When built SPA exists, verify SPA HTML disables stale heuristic caching, HEAD / succeeds, and legacy3d revalidates
+    root_res = client.get("/")
+    if root_res.status_code == 200 and "text/html" in root_res.headers.get("content-type", ""):
+        rh = {k.lower(): v for k, v in root_res.headers.items()}
+        assert "no-store" in rh.get("cache-control", "")
+        assert "no-cache" in rh.get("cache-control", "")
+        assert rh.get("pragma") == "no-cache"
+        assert client.head("/").status_code == 200
+        assert "scene3d.js?v=" in root_res.text
+
+        l3d = client.get("/legacy3d/scene3d.js?v=20261228r2")
+        assert l3d.status_code == 200
+        assert l3d.headers.get("cache-control") == "no-cache, must-revalidate"
+        assert "_buildMapBorder" in l3d.text
 
     missing_api = client.get("/api/nonexistent-endpoint")
     assert missing_api.status_code == 404

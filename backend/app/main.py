@@ -65,6 +65,19 @@ async def add_security_headers(request: Request, call_next):
     response.headers.setdefault("Permissions-Policy", "microphone=(self), geolocation=(self)")
     if get_settings().is_production:
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+
+    path = request.url.path
+    if path.startswith("/assets/"):
+        response.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
+    elif path.startswith(("/legacy3d/", "/vendor/", "/maps/")):
+        response.headers["Cache-Control"] = "no-cache, must-revalidate"
+    elif path.startswith("/api/"):
+        response.headers.setdefault("Cache-Control", "no-store")
+    elif "text/html" in response.headers.get("content-type", "") or path == "/":
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+
     return response
 
 
@@ -131,7 +144,7 @@ if FRONTEND_DIST.exists():
         if target_dir.exists():
             app.mount(f"/{subdir}", StaticFiles(directory=str(target_dir)), name=subdir)
 
-    @app.get("/{full_path:path}")
+    @app.api_route("/{full_path:path}", methods=["GET", "HEAD"])
     def serve_spa(full_path: str):
         if full_path == "api" or full_path.startswith("api/"):
             raise HTTPException(status_code=404, detail="API endpoint not found")
