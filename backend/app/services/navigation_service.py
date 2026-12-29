@@ -14,6 +14,17 @@ from .translation_service import prepare_speech_text
 _predictor_singleton: Optional[WalkingTimePredictor] = None
 
 
+def resolve_outdoor_location_id(node_id: Optional[str], valid_nodes: Optional[dict | set] = None) -> str:
+    """Resolve logical live origin aliases (e.g. indoor Seminar Hall 2 'F-003') to valid outdoor graph node IDs."""
+    raw = (node_id or "").strip().upper()
+    if not raw:
+        return "F" if (not valid_nodes or "F" in valid_nodes) else next(iter(valid_nodes), "")
+    if raw in ("F-003", "F003", "SEMINAR HALL 2"):
+        if not valid_nodes or "F" in valid_nodes:
+            return "F"
+    return (node_id or "").strip()
+
+
 def get_predictor() -> WalkingTimePredictor:
     global _predictor_singleton
     if _predictor_singleton is None:
@@ -72,6 +83,9 @@ def calculate_routes(
     record_history: bool = True,
 ) -> dict:
     engine = build_graph_from_db(db)
+    source_id = resolve_outdoor_location_id(source_id, engine.nodes)
+    if role == "visitor":
+        destination_id = resolve_outdoor_location_id(destination_id, engine.nodes)
     if source_id not in engine.nodes or destination_id not in engine.nodes:
         raise ValueError("Invalid source or destination campus location.")
     if source_id == destination_id:

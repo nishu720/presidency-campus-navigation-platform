@@ -261,13 +261,40 @@ def test_visitor_outdoor_chatbot_and_role_english_lock(client):
         assert vd["action"]["destination_id"] == "D"
         assert vd["navigation"] and vd["navigation"]["found"] is True
 
-    # Visitor without explicit current_source defaults to Main Gate (MG) & gets outdoor route to F Block
+    # Visitor without explicit current_source defaults to F-003 (resolved outdoors to F Block) & routes cleanly
+    vis_d = client.post("/api/chatbot/ask", json={"query": "Take me to D-305", "language": "en"})
+    assert vis_d.status_code == 200
+    vdd = vis_d.json()
+    assert vdd["action"] and vdd["action"]["type"] == "navigate"
+    assert vdd["action"]["source_id"] == "F"
+    assert vdd["action"]["destination_id"] == "D"
+
+    # Visitor asking about F-003 while already at F-003 gets outdoor-only notice, never indoor modal
     vis_f = client.post("/api/chatbot/ask", json={"query": "Take me to F-003", "language": "en"})
     assert vis_f.status_code == 200
     vfd = vis_f.json()
-    assert vfd["action"] and vfd["action"]["type"] == "navigate"
-    assert vfd["action"]["source_id"] == "MG"
-    assert vfd["action"]["destination_id"] == "F"
+    assert vfd["was_answered"] is True
+    assert vfd["action"] is None
+
+    # Visitor asking current location recognizes F Block - Seminar Hall 2 across all 6 languages
+    for lang in ("en", "kn", "hi", "ta", "te", "ml"):
+        loc_r = client.post("/api/chatbot/ask", json={"query": "Where am I?", "language": lang})
+        assert loc_r.status_code == 200
+        ld = loc_r.json()
+        assert ld["was_answered"] is True
+        assert ld["intent"] == "current_location"
+        assert ld["language"] == lang
+        assert ld["translation_validation"]["valid"] is True
+        assert ld["action"] is None
+
+    # Visitor outdoor route API accepts logical source_id="F-003" and resolves to outdoor node "F"
+    vis_rt = client.post("/api/navigation/route", json={"source_id": "F-003", "destination_id": "LIB", "language": "en"})
+    assert vis_rt.status_code == 200
+    vrd = vis_rt.json()
+    assert vrd["found"] is True
+    assert vrd["source_id"] == "F"
+    assert vrd["destination_id"] == "LIB"
+    assert len(vrd["routes"]) >= 1
 
     # Student and Faculty chatbot and route voices are forced English-only even if non-English is requested,
     # and default authenticated live origin is F Block (Seminar Hall 2)

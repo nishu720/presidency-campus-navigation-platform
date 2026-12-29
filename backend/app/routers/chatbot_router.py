@@ -44,7 +44,7 @@ def ask_chatbot(
     user: Optional[User] = Depends(get_current_user_optional),
 ):
     effective_lang = "en" if (user and user.role in ("student", "faculty")) else payload.language
-    default_source = "F" if (user and user.role != "visitor") else "MG"
+    default_source = "F-003"
     effective_source = payload.current_source or default_source
     return ask_campus_assistant(
         db=db,

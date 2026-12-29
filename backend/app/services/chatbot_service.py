@@ -16,7 +16,7 @@ from .multilingual_service import (
     extract_from_to,
     find_place_ids,
 )
-from .navigation_service import calculate_routes
+from .navigation_service import calculate_routes, resolve_outdoor_location_id
 from .translation_service import prepare_speech_text, validate_language_output
 
 settings = get_settings()
@@ -56,6 +56,8 @@ BOT_MESSAGES: Dict[str, Dict[str, str]] = {
             "Visitor navigation is restricted to outdoor campus routes only — indoor classroom, academic block, and Auditorium access is limited to logged-in students, faculty, and staff. "
             "I can guide you to the outside entrance of **{block}**."
         ),
+        "loc_current_f": "You are here – **F Block – Seminar Hall 2 (F-003)**. Campus walking directions start from the outdoor entrance of **F Block**. Ask me how to reach Library, D Block, Main Gate, Auditorium, or any campus facility!",
+        "loc_current_other": "Your current starting location is **{src}**. Tell me where you want to go and I will calculate the walkable route!",
         "same_place": "You are already at **{dst}**! Pick a different destination to calculate a route.",
         "greeting": "Hello! Welcome to Presidency University Campus Connect. How can I help you navigate campus blocks, facilities, parking, or food points today?",
         "thanks": "You are welcome! Feel free to ask anytime if you need walking directions or campus information.",
@@ -74,6 +76,8 @@ BOT_MESSAGES: Dict[str, Dict[str, str]] = {
         "sim": "ಕ್ಯಾಂಪಸ್ ನಕ್ಷೆಯಲ್ಲಿ ಲೈವ್ ನಡಿಗೆ ಸಿಮ್ಯುಲೇಶನ್ ಪ್ರಾರಂಭಿಸಲಾಗುತ್ತಿದೆ.",
         "indoor": "**{block}** ಒಳಾಂಗಣ 3D ನೋಟವನ್ನು ತೆರೆಯಲಾಗುತ್ತಿದೆ — ಕೊಠಡಿ **{room}**.",
         "visitor_outdoor_only": "ಸಂದರ್ಶಕರ ಮಾರ್ಗದರ್ಶನವು ಹೊರಗಿನ ಕ್ಯಾಂಪಸ್ ದಾರಿಗಳಿಗೆ ಮಾತ್ರ ಸೀಮಿತವಾಗಿದೆ; ಒಳಾಂಗಣ ಕೊಠಡಿಗಳು ಮತ್ತು ಸಭಾಂಗಣದ ಪ್ರವೇಶವು ಲಾಗಿನ್ ಆದ ವಿದ್ಯಾರ್ಥಿಗಳು ಮತ್ತು ಅಧ್ಯಾಪಕರಿಗೆ ಮಾತ್ರ ಲಭ್ಯವಿದೆ. **{block}** ಹೊರಗಿನ ಪ್ರವೇಶದ್ವಾರದ ದಾರಿ ಇಲ್ಲಿದೆ.",
+        "loc_current_f": "ನೀವು ಈಗ **ಎಫ್ ಬ್ಲಾಕ್ — ಸೆಮಿನಾರ್ ಹಾಲ್ 2** ಸ್ಥಳದಲ್ಲಿ ಇದ್ದೀರಿ. ನಿಮ್ಮ ನಡಿಗೆ ದಾರಿಗಳು **ಎಫ್ ಬ್ಲಾಕ್** ಹೊರಗಿನ ಪ್ರವೇಶದ್ವಾರದಿಂದ ಪ್ರಾರಂಭವಾಗುತ್ತವೆ. ಗ್ರಂಥಾಲಯ, ಡಿ ಬ್ಲಾಕ್ ಅಥವಾ ಸಭಾಂಗಣಕ್ಕೆ ದಾರಿ ಕೇಳಿ.",
+        "loc_current_other": "ನಿಮ್ಮ ಪ್ರಸ್ತುತ ಆರಂಭಿಕ ಸ್ಥಳ **{src}** ಆಗಿದೆ. ನೀವು ತಲುಪಬೇಕಾದ ಸ್ಥಳವನ್ನು ಕೇಳಿ.",
         "same_place": "ನೀವು ಈಗಾಗಲೇ **{dst}** ನಲ್ಲಿ ಇದ್ದೀರಿ. ದಯವಿಟ್ಟು ಬೇರೆ ಸ್ಥಳವನ್ನು ಆಯ್ಕೆಮಾಡಿ.",
         "greeting": "ನಮಸ್ಕಾರ! ಪ್ರೆಸಿಡೆನ್ಸಿ ವಿಶ್ವವಿದ್ಯಾಲಯ ಕ್ಯಾಂಪಸ್ ಸಹಾಯಕಕ್ಕೆ ಸ್ವಾಗತ. ಬ್ಲಾಕ್‌ಗಳು, ಗ್ರಂಥಾಲಯ, ಪಾರ್ಕಿಂಗ್ ಅಥವಾ ದಾರಿಗಳ ಬಗ್ಗೆ ಕೇಳಿ.",
         "thanks": "ಧನ್ಯವಾದಗಳು! ಕ್ಯಾಂಪಸ್ ದಿಕ್ಕುಗಳು ಅಥವಾ ಸೌಲಭ್ಯಗಳ ಮಾಹಿತಿ ಬೇಕಿದ್ದರೆ ಯಾವಾಗ ಬೇಕಾದರೂ ಕೇಳಿ.",
@@ -92,6 +96,8 @@ BOT_MESSAGES: Dict[str, Dict[str, str]] = {
         "sim": "परिसर मानचित्र पर लाइव पैदल सिमुलेशन शुरू किया जा रहा है।",
         "indoor": "**{block}** का 3D इनडोर दृश्य खोला जा रहा है — कमरा **{room}**।",
         "visitor_outdoor_only": "आगंतुक मार्गदर्शन केवल बाहरी परिसर मार्गों तक सीमित है; कक्षाओं, शैक्षणिक ब्लॉक और सभागार का आंतरिक प्रवेश केवल लॉग-इन छात्रों और संकाय के लिए उपलब्ध है। **{block}** के बाहरी प्रवेश द्वार का मार्ग यहाँ दिया गया है।",
+        "loc_current_f": "आप इस समय **एफ ब्लॉक — सेमिनार हॉल 2** पर हैं। आपके पैदल मार्ग **एफ ब्लॉक** के बाहरी प्रवेश द्वार से शुरू होते हैं। पुस्तकालय, डी ब्लॉक या मुख्य द्वार के लिए रास्ता पूछें।",
+        "loc_current_other": "आपका वर्तमान प्रारंभिक स्थान **{src}** है। किसी भी गंतव्य तक पैदल मार्ग जानने के लिए पूछें।",
         "same_place": "आप पहले से ही **{dst}** पर हैं। मार्ग देखने के लिए कोई अन्य गंतव्य चुनें।",
         "greeting": "नमस्ते! प्रेसीडेंसी विश्वविद्यालय कैंपस सहायक में आपका स्वागत है। आप किसी भी ब्लॉक, पुस्तकालय, पार्किंग या रास्ते के बारे में पूछ सकते हैं।",
         "thanks": "आपका स्वागत है! परिसर में दिशा-निर्देश या अन्य जानकारी के लिए कभी भी पूछें।",
@@ -110,6 +116,8 @@ BOT_MESSAGES: Dict[str, Dict[str, str]] = {
         "sim": "வளாக வரைபடத்தில் நேரடி நடை உருவகப்படுத்துதல் தொடங்கப்படுகிறது.",
         "indoor": "**{block}** உள் 3D காட்சி திறக்கப்படுகிறது — அறை **{room}**.",
         "visitor_outdoor_only": "பார்வையாளர் வழிகாட்டல் வெளிப்புற வளாகப் பாதைகளுக்கு மட்டுமே; வகுப்பறைகள் மற்றும் அரங்கத்தின் உட்புற அணுகல் உள்நுழைந்த மாணவர்கள் மற்றும் ஆசிரியர்களுக்கு மட்டுமே. **{block}** வெளிப்புற நுழைவாயிலுக்கான வழி இங்கே உள்ளது.",
+        "loc_current_f": "நீங்கள் இப்போது **எஃப் பிளாக் — செமினார் ஹால் 2** இடத்தில் உள்ளீர்கள். உங்கள் நடைபாதை வழிகள் **எஃப் பிளாக்** வெளிப்புற நுழைவாயிலில் இருந்து தொடங்கும். நூலகம் அல்லது டி பிளாக் வழி கேட்கவும்.",
+        "loc_current_other": "உங்கள் தற்போதைய தொடக்க இடம் **{src}** ஆகும். எந்த இடத்திற்கும் வழி கேட்கலாம்.",
         "same_place": "நீங்கள் ஏற்கனவே **{dst}** இல் உள்ளீர்கள். வேறு இடத்தைத் தேர்ந்தெடுக்கவும்.",
         "greeting": "வணக்கம்! பிரெசிடென்சி பல்கலைக்கழக வளாக உதவியாளருக்கு வரவேற்கிறோம். கல்விப் பிரிவுகள், நூலகம், பார்க்கிங் அல்லது வழிகள் பற்றி கேளுங்கள்.",
         "thanks": "நன்றி! வளாக வழிகாட்டல் அல்லது வசதிகள் குறித்து எப்போது வேண்டுமானாலும் கேட்கலாம்.",
@@ -128,6 +136,8 @@ BOT_MESSAGES: Dict[str, Dict[str, str]] = {
         "sim": "క్యాంపస్ మ్యాప్‌పై లైవ్ వాక్ సిమ్యులేషన్ ప్రారంభించబడుతోంది.",
         "indoor": "**{block}** ఇండోర్ 3D వీక్షణ తెరవబడుతోంది — గది **{room}**.",
         "visitor_outdoor_only": "సందర్శకుల మార్గదర్శనం బయటి క్యాంపస్ దారులకు మాత్రమే పరిమితం; తరగతి గదులు మరియు ఆడిటోరియం లోపలి ప్రవేశం లాగిన్ అయిన విద్యార్థులు మరియు అధ్యాపకులకు మాత్రమే అందుబాటులో ఉంటుంది. **{block}** బయటి ప్రవేశ ద్వారం మార్గం ఇక్కడ ఉంది.",
+        "loc_current_f": "మీరు ప్రస్తుతం **ఎఫ్ బ్లాక్ — సెమినార్ హాల్ 2** వద్ద ఉన్నారు. మీ నడక దారులు **ఎఫ్ బ్లాక్** బయటి ప్రవేశ ద్వారం నుండి ప్రారంభమవుతాయి. గ్రంథాలయం లేదా డి బ్లాక్ దారి అడగండి.",
+        "loc_current_other": "మీ ప్రస్తుత ప్రారంభ స్థానం **{src}**. ఏదైనా గమ్యస్థానానికి దారి అడగండి.",
         "same_place": "మీరు ఇప్పటికే **{dst}** వద్ద ఉన్నారు. మరొక గమ్యస్థానాన్ని ఎంచుకోండి.",
         "greeting": "నమస్కారం! ప్రెసిడెన్సీ యూనివర్సిటీ క్యాంపస్ సహాయకునికి స్వాగతం. బ్లాక్‌లు, గ్రంథాలయం, పార్కింగ్ లేదా దారుల గురించి అడగండి.",
         "thanks": "ధన్యవాదాలు! క్యాంపస్ దిశలు లేదా సౌకర్యాల సమాచారం కోసం ఎప్పుడైనా అడగవచ్చు.",
@@ -146,6 +156,8 @@ BOT_MESSAGES: Dict[str, Dict[str, str]] = {
         "sim": "ക്യാമ്പസ് മാപ്പിൽ ലൈവ് വാക്ക് സിമുലേഷൻ ആരംഭിക്കുന്നു.",
         "indoor": "**{block}** ഇൻഡോർ 3D കാഴ്ച തുറക്കുന്നു — മുറി **{room}**.",
         "visitor_outdoor_only": "സന്ദർശകർക്കുള്ള വഴികാട്ടി പുറത്തെ ക്യാമ്പസ് പാതകളിൽ മാത്രം പരിമിതപ്പെടുത്തിയിരിക്കുന്നു; ക്ലാസ് മുറികളിലും ഓഡിറ്റോറിയത്തിനകത്തുമുള്ള പ്രവേശനം ലോഗിൻ ചെയ്ത വിദ്യാർത്ഥികൾക്കും അധ്യാപകർക്കും മാത്രമാണ്. **{block}** പുറം കവാടത്തിലേക്കുള്ള വഴി ഇതാ.",
+        "loc_current_f": "നിങ്ങൾ ഇപ്പോൾ **എഫ് ബ്ലോക്ക് — സെമിനാർ ഹാൾ 2** എന്ന സ്ഥലത്താണ്. നിങ്ങളുടെ നടത്ത വഴികൾ **എഫ് ബ്ലോക്ക്** പുറം കവാടത്തിൽ നിന്നാണ് ആരംഭിക്കുന്നത്. ലൈബ്രറിയിലേക്കോ ഡി ബ്ലോക്കിലേക്കോ വഴി ചോദിക്കാം.",
+        "loc_current_other": "നിങ്ങളുടെ നിലവിലെ തുടക്ക സ്ഥലം **{src}** ആണ്. പോകേണ്ട സ്ഥലത്തെക്കുറിച്ച് ചോദിക്കാം.",
         "same_place": "നിങ്ങൾ ഇതിനകം **{dst}** എന്ന സ്ഥലത്താണ്. മറ്റൊരു ലക്ഷ്യസ്ഥാനം തിരഞ്ഞെടുക്കുക.",
         "greeting": "നമസ്കാരം! പ്രസിഡൻസി യൂണിവേഴ്സിറ്റി ക്യാമ്പസ് അസിസ്റ്റന്റിലേക്ക് സ്വാഗതം. ബ്ലോക്കുകൾ, ലൈബ്രറി, പാർക്കിംഗ്, വഴികൾ എന്നിവയെക്കുറിച്ച് ചോദിക്കാം.",
         "thanks": "നന്ദി! ക്യാമ്പസ് വഴികളോ സൗകര്യങ്ങളോ അറിയാൻ എപ്പോൾ വേണമെങ്കിലും ചോദിക്കാം.",
@@ -318,8 +330,9 @@ def ask_campus_assistant(
 
     nodes = db.query(CampusNode).all()
     valid_nodes = {n.id: (n.name or "") for n in nodes if n.name}
+    current_source = resolve_outdoor_location_id(current_source, valid_nodes)
     if current_source not in valid_nodes:
-        current_source = "F" if (role != "visitor" and "F" in valid_nodes) else ("MG" if "MG" in valid_nodes else "L")
+        current_source = "F" if "F" in valid_nodes else ("L" if "L" in valid_nodes else "MG")
 
     # Check indoor room request first e.g. "take me to D-305 by lift"
     rm = re.search(r"\b([a-z]{1,3})\s*[-\s]\s*(\d{3})\b", clean_query, re.I)
@@ -483,6 +496,43 @@ def ask_campus_assistant(
             "language": lang,
             "was_answered": True,
             "action": {"type": "simulate_walk"},
+            "navigation": None,
+            "kb_sources": [],
+        }
+
+    # Current/live starting location queries ("Where am I?", "What is my starting location?", Indic equivalents)
+    if (
+        re.search(
+            r"\b(?:where\s+am\s+i|my\s+current\s+location|current\s+location|starting\s+location|start\s+location|where\s+i\s+am)\b|"
+            r"(?:ನಾನು\s*ಎಲ್ಲಿದ್ದೇನೆ|ಪ್ರಸ್ತುತ\s*ಸ್ಥಳ|मैं\s*कहाँ\s*हूँ|वर्तमान\s*स्थान|நான்\s*எங்கே|தற்போதைய\s*இடம்|నేను\s*ఎక్కడ|ప్రస్తుత\s*స్థానం|ഞാൻ\s*എവിടെ|നിലവിലെ\s*സ്ഥലം)",
+            clean_query,
+            re.I,
+        )
+        and not matched_ids
+    ):
+        if current_source == "F":
+            raw_loc = msg_t["loc_current_f"]
+        else:
+            src_local = localize_node_name(current_source, valid_nodes.get(current_source, current_source), lang, for_speech=False)
+            raw_loc = msg_t["loc_current_other"].format(src=src_local)
+        validated = validate_language_output(raw_loc, lang, raw_loc)
+        speech_clean = prepare_speech_text(validated["text"], lang)
+        db.add(
+            ChatbotLog(
+                user_id=user_id, role=role, language=lang, query_text=query,
+                detected_intent="current_location", matched_node_ids=current_source,
+                was_answered=True, response_preview=validated["text"][:240],
+            )
+        )
+        db.commit()
+        return {
+            "reply": validated["text"],
+            "speech_text": speech_clean,
+            "intent": "current_location",
+            "language": lang,
+            "was_answered": True,
+            "translation_validation": {"valid": validated["valid"], "fallback_used": validated["fallback_used"], "issues": validated["issues"]},
+            "action": None,
             "navigation": None,
             "kb_sources": [],
         }

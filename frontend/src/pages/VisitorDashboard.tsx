@@ -6,7 +6,9 @@ import { NavigationWorkspace } from "../components/NavigationWorkspace";
 export const VisitorDashboard: React.FC = () => {
   const [params] = useSearchParams();
   const to = params.get("to") || "AUD";
-  const from = params.get("from") || (to === "MG" ? "AUD" : "MG");
+  const rawFrom = params.get("from");
+  const normalizedFrom = rawFrom && rawFrom.toUpperCase() === "F-003" ? "F" : rawFrom;
+  const from = normalizedFrom || (to === "F" ? "AUD" : "F");
 
   return (
     <div className="lg:pb-10">

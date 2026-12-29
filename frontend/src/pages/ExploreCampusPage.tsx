@@ -90,7 +90,7 @@ export const ExploreCampusPage: React.FC = () => {
               routes={[]}
               activeRouteIndex={0}
               livePos={null}
-              sourceId="MG"
+              sourceId="F"
               destinationId={selectedId}
               onPickNode={setSelectedId}
             />
@@ -115,10 +115,13 @@ export const ExploreCampusPage: React.FC = () => {
                 </div>
               )}
               <Link
-                to={`/visitor?from=MG&to=${encodeURIComponent(selectedNode.id)}`}
+                to={selectedNode.id === "F" ? "/visitor?from=MG&to=F" : `/visitor?to=${encodeURIComponent(selectedNode.id)}`}
                 className="mt-2 w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg bg-[#0c1f3f] hover:bg-[#16325c] text-white text-xs font-extrabold"
               >
-                <Navigation className="w-3.5 h-3.5" /> Navigate Here from Main Gate
+                <Navigation className="w-3.5 h-3.5" />{" "}
+                {selectedNode.id === "F"
+                  ? "Navigate Here from Main Gate"
+                  : "Navigate Here from F Block (Sem Hall 2)"}
               </Link>
             </div>
           )}

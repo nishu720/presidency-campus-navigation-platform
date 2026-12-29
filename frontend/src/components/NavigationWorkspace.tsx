@@ -79,7 +79,8 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
   const [loadingGraph, setLoadingGraph] = useState(true);
   const [graphErr, setGraphErr] = useState<string | null>(null);
 
-  const [fromId, setFromId] = useState(initialFrom);
+  const normalizeOrigin = (id: string) => (id.trim().toUpperCase() === "F-003" ? "F" : id);
+  const [fromId, setFromId] = useState(() => normalizeOrigin(initialFrom));
   const [toId, setToId] = useState(initialTo);
   const [mapMode, setMapMode] = useState<"3d" | "2d">("3d");
   const [algo, setAlgo] = useState<AlgoType>("dijkstra");
@@ -98,12 +99,10 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
   const [showGraphOverlay, setShowGraphOverlay] = useState(false);
   const [useOfficialGround, setUseOfficialGround] = useState(false);
 
-  // Live GPS & Simulation (authenticated users default to verified F Block Seminar Hall 2; visitors stay strictly outdoors)
+  // Live GPS & Simulation (defaults to F Block – Seminar Hall 2 across roles; visitors stay strictly outdoors)
   const [liveMode, setLiveMode] = useState<"off" | "gps" | "sim">("off");
   const [livePos, setLivePos] = useState<LivePosition | null>(null);
-  const [liveStatus, setLiveStatus] = useState(
-    canUseIndoor ? "You are here – F Block, Seminar Hall 2" : "Outdoor Navigation · Main Gate"
-  );
+  const [liveStatus, setLiveStatus] = useState("You are here – F Block, Seminar Hall 2");
   const [srcIndoorExit, setSrcIndoorExit] = useState<any | null>(null);
   const [dstIndoorInfo, setDstIndoorInfo] = useState<any | null>(null);
   const [dstRoomId, setDstRoomId] = useState<string>("");
@@ -148,7 +147,7 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
   }, []);
 
   useEffect(() => {
-    setFromId(initialFrom);
+    setFromId(normalizeOrigin(initialFrom));
     setToId(initialTo);
   }, [initialFrom, initialTo]);
 
@@ -169,8 +168,7 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
 
   const effectiveLivePos: LivePosition | null = useMemo(() => {
     if (liveMode !== "off" && livePos) return livePos;
-    if (!canUseIndoor) return null;
-    if (liveDefaultBuilding) {
+    if (canUseIndoor && liveDefaultBuilding) {
       return {
         x_px: liveDefaultBuilding.x_px + liveDefaultBuilding.width_px / 2,
         y_px: liveDefaultBuilding.y_px + liveDefaultBuilding.height_px / 2,
@@ -182,17 +180,24 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
         label: "You are here – F Block, Seminar Hall 2",
       };
     }
+    if (!canUseIndoor && (liveDefaultNode || liveDefaultBuilding)) {
+      // Strictly outdoor anchor at F Block entrance plaza (no indoor node, floor badge, or cutaway exposed to visitors)
+      return {
+        x_px: liveDefaultNode?.x_px ?? (liveDefaultBuilding ? liveDefaultBuilding.x_px + liveDefaultBuilding.width_px + 10 : 188),
+        y_px: liveDefaultNode?.y_px ?? (liveDefaultBuilding ? liveDefaultBuilding.y_px + liveDefaultBuilding.height_px / 2 : 795),
+        locationType: "outdoor",
+        label: "You are here – F Block, Seminar Hall 2",
+      };
+    }
     return null;
-  }, [liveMode, livePos, liveDefaultBuilding, canUseIndoor]);
+  }, [liveMode, livePos, liveDefaultBuilding, liveDefaultNode, canUseIndoor]);
 
   const activeLiveLabel =
     liveMode === "gps"
       ? "Live GPS"
       : liveMode === "sim"
       ? "Walk Sim"
-      : canUseIndoor
-      ? effectiveLivePos?.label || "F Block, Seminar Hall 2 config required"
-      : "Outdoor Navigation · Main Gate";
+      : effectiveLivePos?.label || (canUseIndoor ? "F Block, Seminar Hall 2 config required" : "You are here – F Block, Seminar Hall 2");
 
   const buildingIds = useMemo(() => new Set(graphData?.buildings.map((b) => b.id) || []), [graphData]);
 
@@ -273,8 +278,9 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
     if (!graphData || !src || !dst || src === dst) return;
     setRoutingBusy(true);
     try {
+      const apiSource = !canUseIndoor && src === "F" ? "F-003" : src;
       const resp = await api.computeRoute({
-        source_id: src,
+        source_id: apiSource,
         destination_id: dst,
         algo,
         weight_mode: weightMode,
@@ -317,7 +323,7 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
     cancelAnimationFrame(simRafRef.current);
     setLiveMode("off");
     setLivePos(null);
-    setLiveStatus(canUseIndoor ? "You are here – F Block, Seminar Hall 2" : "Outdoor Navigation · Main Gate");
+    setLiveStatus("You are here – F Block, Seminar Hall 2");
   };
 
   const startGPS = () => {
@@ -349,12 +355,12 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
             });
             setLiveStatus(`Off-campus GPS (±${Math.round(pos.coords.accuracy)}m) → F Block, Seminar Hall 2`);
           } else {
-            const outdoorNode = canUseIndoor ? liveDefaultNode : nodeMap["MG"];
-            px = outdoorNode ? outdoorNode.x_px : 414;
-            py = outdoorNode ? outdoorNode.y_px : 244;
-            const lbl = outdoorNode?.name || "Main Gate";
+            const outdoorNode = liveDefaultNode || nodeMap["F"];
+            px = outdoorNode ? outdoorNode.x_px : 188;
+            py = outdoorNode ? outdoorNode.y_px : 795;
+            const lbl = "You are here – F Block, Seminar Hall 2";
             setLivePos({ x_px: px, y_px: py, locationType: "outdoor", label: lbl });
-            setLiveStatus(`Off-campus GPS (±${Math.round(pos.coords.accuracy)}m) → ${lbl}`);
+            setLiveStatus(`Off-campus GPS (±${Math.round(pos.coords.accuracy)}m) → F Block, Seminar Hall 2`);
           }
           return;
         }
@@ -485,7 +491,7 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-sky-800 text-[10px] font-bold shrink-0">
           <span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse" />
           {!canUseIndoor
-            ? "Outdoor Only"
+            ? "Live: F Block · Sem Hall 2 · Outdoor Only"
             : effectiveLivePos
             ? "Live: F Block · Sem Hall 2"
             : "F Block Data Missing"}
@@ -520,40 +526,36 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
         <div>
           <div className="flex items-center justify-between gap-2 mb-1">
             <span className="font-bold text-slate-700">{ui.fromLabel}</span>
-            {canUseIndoor && (
-              fromId === "F" ? (
-                <button
-                  type="button"
-                  onClick={() => setIndoorState({ open: true, bid: "F", fromRoomId: "F-003", roomId: "ENT", mode: "auto" })}
-                  className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2 py-0.5 rounded-full transition"
-                  title="View your starting location inside F Block, Seminar Hall 2 (F-003) in 3D"
-                >
-                  <LocateFixed className="w-3 h-3" /> Indoor: Sem Hall 2 (F-003)
-                </button>
-              ) : fromId === "L" ? (
-                <button
-                  type="button"
-                  onClick={() => setIndoorState({ open: true, bid: "L", fromRoomId: "L-103", roomId: "ENT", mode: "auto" })}
-                  className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2 py-0.5 rounded-full transition"
-                  title="View your starting location inside L Block, First Floor in 3D"
-                >
-                  <LocateFixed className="w-3 h-3" /> Indoor: 1st Floor (L-103)
-                </button>
-              ) : (
-                liveDefaultNode && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (toId === "F") setToId(fromId);
-                      setFromId("F");
-                    }}
-                    className="inline-flex items-center gap-1 text-[10px] font-bold text-[#0c1f3f] hover:text-sky-700 underline underline-offset-2"
-                  >
-                    Use F Block (Sem Hall 2)
-                  </button>
-                )
-              )
-            )}
+            {canUseIndoor && fromId === "F" ? (
+              <button
+                type="button"
+                onClick={() => setIndoorState({ open: true, bid: "F", fromRoomId: "F-003", roomId: "ENT", mode: "auto" })}
+                className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2 py-0.5 rounded-full transition"
+                title="View your starting location inside F Block, Seminar Hall 2 (F-003) in 3D"
+              >
+                <LocateFixed className="w-3 h-3" /> Indoor: Sem Hall 2 (F-003)
+              </button>
+            ) : canUseIndoor && fromId === "L" ? (
+              <button
+                type="button"
+                onClick={() => setIndoorState({ open: true, bid: "L", fromRoomId: "L-103", roomId: "ENT", mode: "auto" })}
+                className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2 py-0.5 rounded-full transition"
+                title="View your starting location inside L Block, First Floor in 3D"
+              >
+                <LocateFixed className="w-3 h-3" /> Indoor: 1st Floor (L-103)
+              </button>
+            ) : fromId !== "F" && liveDefaultNode ? (
+              <button
+                type="button"
+                onClick={() => {
+                  if (toId === "F") setToId(fromId);
+                  setFromId("F");
+                }}
+                className="inline-flex items-center gap-1 text-[10px] font-bold text-[#0c1f3f] hover:text-sky-700 underline underline-offset-2"
+              >
+                Use F Block (Sem Hall 2)
+              </button>
+            ) : null}
           </div>
           {canUseIndoor && !liveDefaultBuilding ? (
             <div className="mb-1.5 p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
@@ -563,7 +565,9 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
             <div className="mb-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-slate-500">
               <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
                 {!canUseIndoor
-                  ? `Start Type: Outdoor Campus (${nodeMap[fromId]?.category.replace("_", " ") || "entrance"})`
+                  ? fromId === "F"
+                    ? "Logical Origin: Seminar Hall 2 (F-003) → F Block Outdoor Entrance"
+                    : `Start Type: Outdoor Campus (${nodeMap[fromId]?.category.replace("_", " ") || "entrance"})`
                   : fromId === "F"
                   ? "Start Type: Seminar Hall 2 (F-003) → Building Entrance → Campus Path"
                   : fromId === "L"
@@ -586,7 +590,11 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
                   <optgroup key={grp} label={grp}>
                     {items.map((n) => (
                       <option key={n.id} value={n.id}>
-                        {n.name}
+                        {n.id === "F"
+                          ? canUseIndoor
+                            ? "F Block – Seminar Hall 2 (F-003)"
+                            : "F Block – Seminar Hall 2 (F-003 · Outdoor Entrance)"
+                          : n.name}
                       </option>
                     ))}
                   </optgroup>
@@ -679,7 +687,7 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
               key={ep.id}
               type="button"
               onClick={() => {
-                const fallbackFrom = ep.id === "L" ? "MG" : "L";
+                const fallbackFrom = ep.id === "F" ? "MG" : "F";
                 if (fromId === ep.id) setFromId(fallbackFrom);
                 setToId(ep.id);
               }}
@@ -1222,7 +1230,7 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
                 language={activeLang}
                 englishOnly={englishOnly}
                 onLanguageChange={setLanguage}
-                currentSource={fromId}
+                currentSource={fromId === "F" ? "F-003" : fromId}
                 algo={algo}
                 weightMode={weightMode}
                 congestion={congestion}
@@ -1311,7 +1319,7 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
                 key={ep.id}
                 type="button"
                 onClick={() => {
-                  const fallbackFrom = ep.id === "L" ? "MG" : "L";
+                  const fallbackFrom = ep.id === "F" ? "MG" : "F";
                   if (fromId === ep.id) setFromId(fallbackFrom);
                   setToId(ep.id);
                 }}
@@ -1503,7 +1511,7 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
               language={activeLang}
               englishOnly={englishOnly}
               onLanguageChange={setLanguage}
-              currentSource={fromId}
+              currentSource={fromId === "F" ? "F-003" : fromId}
               algo={algo}
               weightMode={weightMode}
               congestion={congestion}
