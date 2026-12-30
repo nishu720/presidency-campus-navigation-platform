@@ -94,26 +94,34 @@ export const CampusMap3D: React.FC<CampusMap3DProps> = ({
     const nodeNum: Record<string, number> = {};
 
     curNodes.forEach((n) => {
-      nodesMap[n.id] = [n.name, n.x_px, n.y_px];
+      if (!n || !n.id) return;
+      const x = Number(n.x_px);
+      const y = Number(n.y_px);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      nodesMap[n.id] = [n.name, x, y];
       adj[n.id] = [];
       nodeNum[n.id] = n.node_num;
     });
 
-    const mappedEdges = curEdges.map((e, idx) => {
-      if (adj[e.source_id]) adj[e.source_id].push({ to: e.target_id, edgeIdx: idx });
-      if (!e.is_one_way && adj[e.target_id]) adj[e.target_id].push({ to: e.source_id, edgeIdx: idx });
-      return {
-        i: idx,
-        edgeId: e.id,
-        a: e.source_id,
-        b: e.target_id,
-        d: e.distance_m,
-        kind: e.pathway_type === "f" ? "f" : "r",
-        isAve: e.pathway_type === "ave",
-        road: e.road_name,
-        closed: e.is_closed || !e.is_accessible || e.maintenance_status !== "open",
-      };
-    });
+    const mappedEdges = curEdges
+      .map((e, rawIdx) => ({ e, rawIdx }))
+      .filter(({ e }) => e && nodesMap[e.source_id] && nodesMap[e.target_id])
+      .map(({ e, rawIdx }, idx) => {
+        if (adj[e.source_id]) adj[e.source_id].push({ to: e.target_id, edgeIdx: idx });
+        if (!e.is_one_way && adj[e.target_id]) adj[e.target_id].push({ to: e.source_id, edgeIdx: idx });
+        return {
+          i: idx,
+          rawIdx,
+          edgeId: e.id,
+          a: e.source_id,
+          b: e.target_id,
+          d: e.distance_m,
+          kind: e.pathway_type === "f" ? "f" : "r",
+          isAve: e.pathway_type === "ave",
+          road: e.road_name,
+          closed: e.is_closed || !e.is_accessible || e.maintenance_status !== "open",
+        };
+      });
 
     return {
       nodesMap,
@@ -153,12 +161,14 @@ export const CampusMap3D: React.FC<CampusMap3DProps> = ({
     legacy.syncCampusData(null, nodesMap, bArr, pArr);
     container.innerHTML = "";
 
+    setWebglError(null);
     let sceneInstance: any;
     try {
       sceneInstance = new legacy.CampusScene3D(container, graph, {
         isCloseMode: () => callbacksRef.current.closePathMode,
         onToggleEdge: (edgeIdx: number) => {
-          const edgeObj = edgesRef.current[edgeIdx];
+          const mapped = graph.edges[edgeIdx];
+          const edgeObj = mapped ? (edgesRef.current.find((ed) => ed.id === mapped.edgeId) || edgesRef.current[mapped.rawIdx]) : edgesRef.current[edgeIdx];
           if (edgeObj && callbacksRef.current.onToggleEdge) {
             callbacksRef.current.onToggleEdge(edgeObj);
           }
@@ -170,6 +180,7 @@ export const CampusMap3D: React.FC<CampusMap3DProps> = ({
         },
       });
     } catch (err: any) {
+      console.error("[CampusMap3D] Initialization error:", err);
       setWebglError(err?.message || "WebGL 3D context unavailable in this browser.");
       return;
     }

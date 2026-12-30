@@ -159,6 +159,22 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
     return m;
   }, [graphData]);
 
+  const mainGateId = useMemo(
+    () => (nodeMap["MG"] ? "MG" : nodeMap["EX"] ? "EX" : nodeMap["G2"] ? "G2" : "AUD"),
+    [nodeMap]
+  );
+
+  // Normalize missing query/default node IDs cleanly if optional gate/landmark nodes vary in DB
+  useEffect(() => {
+    if (!graphData || graphData.nodes.length === 0) return;
+    if (!nodeMap[fromId]) {
+      setFromId(nodeMap["F"] ? "F" : mainGateId);
+    }
+    if (!nodeMap[toId]) {
+      setToId(toId === "MG" ? mainGateId : nodeMap["AUD"] ? "AUD" : graphData.nodes[0].id);
+    }
+  }, [graphData, nodeMap, mainGateId]);
+
   // Default live location anchor strictly derived from Building "F" Seminar Hall 2 (F-003) database coordinates
   const liveDefaultBuilding = useMemo(
     () => (graphData?.buildings || []).find((b) => b.id === "F") || null,
@@ -471,9 +487,10 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
     );
   }
 
+  const gateShortcutId = nodeMap["MG"] ? "MG" : nodeMap["EX"] ? "EX" : nodeMap["G2"] ? "G2" : "MG";
   const emergencyPlaces = [
     { id: "MED", label: "Medical", color: "bg-red-50 text-red-700 border-red-200" },
-    { id: "MG", label: "Main Gate", color: "bg-slate-100 text-slate-800 border-slate-300" },
+    { id: gateShortcutId, label: "Main Gate", color: "bg-slate-100 text-slate-800 border-slate-300" },
     { id: "ADM", label: "Admissions", color: "bg-amber-50 text-amber-800 border-amber-200" },
     { id: "LIB", label: "Library", color: "bg-indigo-50 text-indigo-800 border-indigo-200" },
     { id: "FOOD1", label: "Food", color: "bg-orange-50 text-orange-800 border-orange-200" },
@@ -687,7 +704,7 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
               key={ep.id}
               type="button"
               onClick={() => {
-                const fallbackFrom = ep.id === "F" ? "MG" : "F";
+                const fallbackFrom = ep.id === "F" ? gateShortcutId : (nodeMap["F"] ? "F" : gateShortcutId);
                 if (fromId === ep.id) setFromId(fallbackFrom);
                 setToId(ep.id);
               }}
@@ -1319,7 +1336,7 @@ export const NavigationWorkspace: React.FC<NavigationWorkspaceProps> = ({
                 key={ep.id}
                 type="button"
                 onClick={() => {
-                  const fallbackFrom = ep.id === "F" ? "MG" : "F";
+                  const fallbackFrom = ep.id === "F" ? gateShortcutId : (nodeMap["F"] ? "F" : gateShortcutId);
                   if (fromId === ep.id) setFromId(fallbackFrom);
                   setToId(ep.id);
                 }}

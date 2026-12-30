@@ -68,6 +68,18 @@ class CampusScene3D {
     return new THREE.Vector3((px - 377.5) * this.S, 0, (py - 532.5) * this.S);
   }
 
+  _nodeEntry(id, fallbackXY = null) {
+    const n = (typeof NODES !== 'undefined' && NODES) ? NODES[id] : null;
+    if (Array.isArray(n) && Number.isFinite(Number(n[1])) && Number.isFinite(Number(n[2]))) {
+      return [n[0] || null, Number(n[1]), Number(n[2])];
+    }
+    if (Array.isArray(fallbackXY) && Number.isFinite(Number(fallbackXY[0])) && Number.isFinite(Number(fallbackXY[1]))) {
+      console.warn(`[CampusScene3D] Node "${id}" missing from NODES; using fallback coordinates.`);
+      return [null, Number(fallbackXY[0]), Number(fallbackXY[1])];
+    }
+    return null;
+  }
+
   _stdM(col, extra = {}) {
     return new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: 0.85 }, extra));
   }
@@ -514,7 +526,8 @@ class CampusScene3D {
     };
 
     this.graph.edges.forEach(e => {
-      const A = NODES[e.a], B = NODES[e.b];
+      const A = this._nodeEntry(e.a), B = this._nodeEntry(e.b);
+      if (!A || !B) return;
       const k = e.isAve ? 'ave' : e.kind;
       const L = Math.hypot(A[1] - B[1], A[2] - B[2]) * this.S;
       const mat = k === 'ave' ? pavMat(aveTex, L, wid.ave) : (k === 'r' ? pavMat(asphTex, L, wid.r) : pavMat(footTex, L, wid.f));
@@ -873,7 +886,8 @@ class CampusScene3D {
       }
 
       // entrance canopy + glass doors (south, middle) -- matches the indoor entrance
-      const ex = c.x + (ib.nodes['ENT'].x / ib.Lx) * bw;
+      const entNode = ib.nodes && ib.nodes['ENT'];
+      const ex = c.x + ((entNode && Number.isFinite(entNode.x) ? entNode.x : 0) / (ib.Lx || 1)) * bw;
       this._mk(new THREE.BoxGeometry(0.95, 0.035, 0.4), canopyM, ex, 0.3, zf + 0.15, true);
       [-0.42, 0.42].forEach(o => this._mk(new THREE.CylinderGeometry(0.018, 0.018, 0.3, 8), steel, ex + o, 0.15, zf + 0.32, true));
       this._mk(new THREE.BoxGeometry(0.62, 0.26, 0.04), glass, ex, 0.13, zf, false);
@@ -881,8 +895,10 @@ class CampusScene3D {
     });
   }
 
-  _buildCurvedGate(id, W, title) {
-    const p = this.to3D(NODES[id][1], NODES[id][2]);
+  _buildCurvedGate(id, W, title, fallbackXY = null) {
+    const node = this._nodeEntry(id, fallbackXY);
+    if (!node) return;
+    const p = this.to3D(node[1], node[2]);
     const grp = new THREE.Group();
     grp.position.set(p.x, 0, p.z);
     this.scene.add(grp);
@@ -925,8 +941,8 @@ class CampusScene3D {
   }
 
   _buildGatesAndHRBlock() {
-    this._buildCurvedGate('MG', 9.6, 'PRESIDENCY UNIVERSITY');
-    this._buildCurvedGate('G2', 5.6, 'GATE 2');
+    this._buildCurvedGate('MG', 9.6, 'PRESIDENCY UNIVERSITY', [420, 275]);
+    this._buildCurvedGate('G2', 5.6, 'GATE 2', [545, 300]);
     this.addLabel('Main Gate', this.to3D(420, 275).add(new THREE.Vector3(0, 5.1, 0)), '#7a1f1f');
     this.addLabel('Gate 2', this.to3D(545, 300).add(new THREE.Vector3(0, 4.2, 0)), '#7a1f1f');
 
@@ -1242,7 +1258,9 @@ class CampusScene3D {
     };
 
     ['FOOD1', 'FOOD2', 'FOOD3', 'FOOD4', 'FOOD5'].forEach((id, idx) => {
-      const p = this.to3D(NODES[id][1], NODES[id][2]);
+      const node = this._nodeEntry(id);
+      if (!node) return;
+      const p = this.to3D(node[1], node[2]);
       const cfg = foodCfg[id];
       const cx = p.x + cfg.ox, cz = p.z + cfg.oz;
 
@@ -1523,7 +1541,8 @@ class CampusScene3D {
   }
   _nearRoadPx(x, y, extra = 0) {
     for (const e of this.graph.edges) {
-      const A = NODES[e.a], B = NODES[e.b];
+      const A = this._nodeEntry(e.a), B = this._nodeEntry(e.b);
+      if (!A || !B) continue;
       const dx = B[1] - A[1], dy = B[2] - A[2];
       const t = Math.max(0, Math.min(1, ((x - A[1]) * dx + (y - A[2]) * dy) / (dx * dx + dy * dy || 1)));
       const lim = (e.isAve ? 13.5 : e.kind === 'r' ? 7.5 : 4.5) + extra;
@@ -1707,7 +1726,8 @@ class CampusScene3D {
     };
     this.graph.edges.forEach(e => {
       if (e.isAve) return;
-      const A = NODES[e.a], B = NODES[e.b];
+      const A = this._nodeEntry(e.a), B = this._nodeEntry(e.b);
+      if (!A || !B) return;
       const dx = B[1] - A[1], dy = B[2] - A[2], L = Math.hypot(dx, dy) || 1;
       const nx = -dy / L, ny = dx / L, off = e.kind === 'r' ? 9.5 : 6.5;
       const n = Math.max(1, Math.round(L / 40));
@@ -1827,7 +1847,8 @@ class CampusScene3D {
   _buildTreesAndClouds() {
     const inBuilding = (x, y) => BUILDINGS.some(([, bx, by, w, h]) => x > bx - 8 && x < bx + w + 8 && y > by - 8 && y < by + h + 8);
     const nearRoad = (x, y) => this.graph.edges.some(e => {
-      const A = NODES[e.a], B = NODES[e.b];
+      const A = this._nodeEntry(e.a), B = this._nodeEntry(e.b);
+      if (!A || !B) return false;
       const dx = B[1] - A[1], dy = B[2] - A[2];
       const t = Math.max(0, Math.min(1, ((x - A[1]) * dx + (y - A[2]) * dy) / (dx * dx + dy * dy || 1)));
       return Math.hypot(x - A[1] - t * dx, y - A[2] - t * dy) < 13;
@@ -1835,7 +1856,8 @@ class CampusScene3D {
 
     const spots = [];
     this.graph.edges.filter(e => e.isAve).forEach(e => {
-      const A = NODES[e.a], B = NODES[e.b];
+      const A = this._nodeEntry(e.a), B = this._nodeEntry(e.b);
+      if (!A || !B) return;
       const dx = B[1] - A[1], dy = B[2] - A[2], L = Math.hypot(dx, dy) || 1;
       const nx = -dy / L, ny = dx / L;
       for (let d = 6; d < L - 4; d += 12) {
@@ -1981,7 +2003,8 @@ class CampusScene3D {
   }
 
   _buildCrowd() {
-    const ids = Object.keys(NODES);
+    const ids = Object.keys(NODES).filter(k => this._nodeEntry(k));
+    if (!ids.length) return;
     const pal = [0xb23a48, 0x3b6ea5, 0xd9b44a, 0x2f7d6d, 0xe9e6df, 0x6b5b95, 0xc8642b, 0x4a4f57, 0x8aa1b1, 0x7a3b3b];
     for (let i = 0; i < 38; i++) {
       const g = this._makePerson(pal[i % pal.length], 0.95 + this.rnd() * 0.15);
@@ -1997,15 +2020,20 @@ class CampusScene3D {
     this.people.forEach(c => {
       if (c.t >= 1) {
         c.a = c.b || c.a;
-        let opts = this.graph.adj[c.a].filter(n => !this.graph.edges[n.edgeIdx].closed && n.to !== c.prev);
-        if (!opts.length) opts = this.graph.adj[c.a].filter(n => !this.graph.edges[n.edgeIdx].closed);
-        if (!opts.length) return;
+        const neighbors = (c.a && this.graph.adj[c.a]) || [];
+        let opts = neighbors.filter(n => !this.graph.edges[n.edgeIdx]?.closed && this._nodeEntry(n.to) && n.to !== c.prev);
+        if (!opts.length) opts = neighbors.filter(n => !this.graph.edges[n.edgeIdx]?.closed && this._nodeEntry(n.to));
+        const srcNode = this._nodeEntry(c.a);
+        if (!opts.length || !srcNode) return;
         const pick = opts[Math.floor(this.rnd() * opts.length)];
+        const dstNode = this._nodeEntry(pick.to);
+        if (!dstNode) return;
         c.prev = c.a; c.b = pick.to; c.t = 0;
-        c.A = this.to3D(NODES[c.a][1], NODES[c.a][2]);
-        c.B = this.to3D(NODES[c.b][1], NODES[c.b][2]);
+        c.A = this.to3D(srcNode[1], srcNode[2]);
+        c.B = this.to3D(dstNode[1], dstNode[2]);
         c.len = Math.max(0.1, c.A.distanceTo(c.B));
       }
+      if (!c.A || !c.B) return;
       c.t = Math.min(1, c.t + c.sp * dt / c.len);
       c.ph += dt * 7;
       const dx = c.B.x - c.A.x, dz = c.B.z - c.A.z;
@@ -2016,8 +2044,10 @@ class CampusScene3D {
   }
 
   _seg(a, b, w, col, y, op = 1) {
-    const A = this.to3D(NODES[a][1], NODES[a][2]);
-    const B = this.to3D(NODES[b][1], NODES[b][2]);
+    const nA = this._nodeEntry(a), nB = this._nodeEntry(b);
+    if (!nA || !nB) return new THREE.Group();
+    const A = this.to3D(nA[1], nA[2]);
+    const B = this.to3D(nB[1], nB[2]);
     const m = new THREE.Mesh(
       new THREE.BoxGeometry(A.distanceTo(B), 0.05, w),
       new THREE.MeshBasicMaterial({ color: col, transparent: op < 1, opacity: op })
@@ -2274,6 +2304,8 @@ class CampusScene3D {
     this.goNames = [];
 
     this.graph.edges.forEach(e => {
+      const nA = this._nodeEntry(e.a), nB = this._nodeEntry(e.b);
+      if (!nA || !nB) return;
       const m = this._seg(e.a, e.b, e.closed ? 0.5 : 0.22, e.closed ? 0xdc2626 : 0x13a8c7, 0.1, e.closed ? 0.95 : 0.72);
       m.userData.edge = e.i;
       this.gGraph.add(m);
@@ -2283,16 +2315,18 @@ class CampusScene3D {
       const gm = this._seg(e.a, e.b, e.closed ? 0.6 : 0.42, col, 0.02 + (e.i % 5) * 0.001);
       gm.userData.edge = e.i;
       this.goDyn.add(gm);
-      const A = this.to3D(NODES[e.a][1], NODES[e.a][2]);
-      const B = this.to3D(NODES[e.b][1], NODES[e.b][2]);
+      const A = this.to3D(nA[1], nA[2]);
+      const B = this.to3D(nB[1], nB[2]);
       const lbl = this._pillSprite(e.closed ? 'closed' : e.d + 'm', e.closed ? '#dc2626' : '#ffffff', e.closed ? '#fff' : '#0f2229', '#9fb0b5', 26, 40, 0.9);
       lbl.position.set((A.x + B.x) / 2, 0.22, (A.z + B.z) / 2);
       this.goDyn.add(lbl);
     });
 
     Object.keys(NODES).forEach(k => {
-      const p = this.to3D(NODES[k][1], NODES[k][2]);
-      const named = !!NODES[k][0];
+      const n = this._nodeEntry(k);
+      if (!n) return;
+      const p = this.to3D(n[1], n[2]);
+      const named = !!n[0];
       const dot = new THREE.Mesh(
         new THREE.SphereGeometry(named ? 0.3 : 0.16, 10, 8),
         new THREE.MeshBasicMaterial({ color: named ? 0xffffff : 0x13a8c7 })
@@ -2319,30 +2353,37 @@ class CampusScene3D {
     this.walker = null;
     this.walkPath = [];
     this.routeAnim = { segs: [], len: 0, chev: null };
-    if (!activeRoute) return;
+    if (!activeRoute || !Array.isArray(activeRoute.path) || activeRoute.path.length === 0) return;
+
+    const validPath = activeRoute.path.filter(k => this._nodeEntry(k));
+    if (validPath.length === 0) return;
 
     const ci = Math.max(0, allRoutes.indexOf(activeRoute));
-    allRoutes.forEach((alt, idx) => {
-      if (alt === activeRoute) return;
+    (allRoutes || []).forEach((alt, idx) => {
+      if (alt === activeRoute || !Array.isArray(alt?.path)) return;
       for (let i = 0; i < alt.path.length - 1; i++) {
+        if (!this._nodeEntry(alt.path[i]) || !this._nodeEntry(alt.path[i + 1])) continue;
         this.gRoute.add(this._seg(alt.path[i], alt.path[i + 1], 0.26, this.routeColorsHex[idx] || 0x2563eb, 0.06 + idx * 0.002));
       }
     });
 
-    for (let i = 0; i < activeRoute.path.length - 1; i++) {
-      this.gRoute.add(this._seg(activeRoute.path[i], activeRoute.path[i + 1], 0.62, 0xffffff, 0.075));
-      this.gRoute.add(this._seg(activeRoute.path[i], activeRoute.path[i + 1], 0.42, this.routeColorsHex[ci] || 0xff6a1a, 0.085));
+    for (let i = 0; i < validPath.length - 1; i++) {
+      this.gRoute.add(this._seg(validPath[i], validPath[i + 1], 0.62, 0xffffff, 0.075));
+      this.gRoute.add(this._seg(validPath[i], validPath[i + 1], 0.42, this.routeColorsHex[ci] || 0xff6a1a, 0.085));
     }
 
-    [0, activeRoute.path.length - 1].forEach(idx => {
-      const k = activeRoute.path[idx];
-      const p = this.to3D(NODES[k][1], NODES[k][2]);
-      const pin = this._badge(idx ? 'B' : 'A', idx ? '#dc2626' : '#0f766e', 1.35);
+    const endIndices = validPath.length > 1 ? [0, validPath.length - 1] : [0];
+    endIndices.forEach((idx, posIdx) => {
+      const n = this._nodeEntry(validPath[idx]);
+      if (!n) return;
+      const p = this.to3D(n[1], n[2]);
+      const isEnd = posIdx > 0;
+      const pin = this._badge(isEnd ? 'B' : 'A', isEnd ? '#dc2626' : '#0f766e', 1.35);
       pin.position.set(p.x, 1.55, p.z);
       this.gRoute.add(pin);
       const pole = new THREE.Mesh(
         new THREE.CylinderGeometry(0.025, 0.025, 1.25, 6),
-        new THREE.MeshBasicMaterial({ color: idx ? 0xdc2626 : 0x0f766e })
+        new THREE.MeshBasicMaterial({ color: isEnd ? 0xdc2626 : 0x0f766e })
       );
       pole.position.set(p.x, 0.62, p.z);
       this.gRoute.add(pole);
@@ -2350,23 +2391,30 @@ class CampusScene3D {
 
     let totalLen = 0;
     const segs = [];
-    for (let i = 0; i < activeRoute.path.length - 1; i++) {
-      const a = this.to3D(NODES[activeRoute.path[i]][1], NODES[activeRoute.path[i]][2]);
-      const b = this.to3D(NODES[activeRoute.path[i + 1]][1], NODES[activeRoute.path[i + 1]][2]);
+    for (let i = 0; i < validPath.length - 1; i++) {
+      const nA = this._nodeEntry(validPath[i]), nB = this._nodeEntry(validPath[i + 1]);
+      if (!nA || !nB) continue;
+      const a = this.to3D(nA[1], nA[2]);
+      const b = this.to3D(nB[1], nB[2]);
       a.y = b.y = 0.13;
       const len = a.distanceTo(b);
       segs.push({ a, b, len });
       totalLen += len;
     }
-    const chev = new THREE.InstancedMesh(this.chevGeo, this.chevMat, 300);
-    chev.count = Math.min(300, Math.floor(totalLen / 0.95));
-    chev.frustumCulled = false;
-    this.gRoute.add(chev);
-    this.routeAnim = { segs, len: totalLen, chev };
+    if (segs.length > 0 && totalLen > 0) {
+      const chev = new THREE.InstancedMesh(this.chevGeo, this.chevMat, 300);
+      chev.count = Math.min(300, Math.floor(totalLen / 0.95));
+      chev.frustumCulled = false;
+      this.gRoute.add(chev);
+      this.routeAnim = { segs, len: totalLen, chev };
+    }
 
     this.walker = this._makePerson(0xff6a1a, 1.65);
     this.gRoute.add(this.walker);
-    this.walkPath = activeRoute.path.map(k => this.to3D(NODES[k][1], NODES[k][2]));
+    this.walkPath = validPath.map(k => {
+      const n = this._nodeEntry(k);
+      return this.to3D(n[1], n[2]);
+    });
     this.walkT = 0;
     this.walkDist = 0;
     this.walkPause = 0;
@@ -2375,8 +2423,10 @@ class CampusScene3D {
       this.walker.position.y = 0.05;
     }
 
-    activeRoute.visitedOrder.forEach((k, i) => {
-      const p = this.to3D(NODES[k][1], NODES[k][2]);
+    (activeRoute.visitedOrder || []).forEach((k, i) => {
+      const n = this._nodeEntry(k);
+      if (!n) return;
+      const p = this.to3D(n[1], n[2]);
       const disc = new THREE.Mesh(
         new THREE.CylinderGeometry(0.85, 0.85, 0.04, 20),
         new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.52 })
@@ -2430,8 +2480,13 @@ class CampusScene3D {
   }
 
   flyToRoute(route) {
+    if (!route || !Array.isArray(route.path)) return;
     const box = new THREE.Box3();
-    route.path.forEach(k => box.expandByPoint(this.to3D(NODES[k][1], NODES[k][2])));
+    route.path.forEach(k => {
+      const n = this._nodeEntry(k);
+      if (n) box.expandByPoint(this.to3D(n[1], n[2]));
+    });
+    if (box.isEmpty()) return;
     const c = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
     const rad = Math.max(size.x, size.z, 14) * 0.5;
